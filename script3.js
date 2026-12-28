@@ -1,7 +1,17 @@
-
-  // ==================== MODUL PENGLIBATAN & PENCAPAIAN PAJSK KPM ====================
+// ==================== MODUL PELIBATAN & PENCAPAIAN PAJSK KPM (script3)====================
   let currentPajskTahunTab = 'Tahun 4';
   const selectedPajskMuridIds = new Set();
+
+  function togglePajskFieldsLock() {
+    const katEl = document.getElementById('pajsk_kategori');
+    const perkaraEl = document.getElementById('pajsk_perkara');
+    const fieldset = document.getElementById('pajskFieldsFieldset');
+    const submitBtn = document.getElementById('btnSubmitPajsk');
+
+    const isUnlocked = Boolean(katEl && katEl.value && perkaraEl && perkaraEl.value);
+    if (fieldset) fieldset.disabled = !isUnlocked;
+    if (submitBtn) submitBtn.disabled = !isUnlocked;
+  }
 
   function openPajskMuridModal(tahun) {
     currentPajskTahunTab = tahun;
@@ -85,6 +95,17 @@
     const modalInfo = document.getElementById('pajskModalSelectedInfo');
     if (modalInfo) modalInfo.textContent = `${selectedPajskMuridIds.size} murid dipilih keseluruhan`;
 
+    const selectedListBox = document.getElementById('pajskSelectedMuridList');
+    if (selectedListBox) {
+      if (selectedPajskMuridIds.size === 0) {
+        selectedListBox.classList.add('field-required-empty');
+        selectedListBox.classList.remove('field-required-filled');
+      } else {
+        selectedListBox.classList.remove('field-required-empty');
+        selectedListBox.classList.add('field-required-filled');
+      }
+    }
+
     ['Tahun 4', 'Tahun 5', 'Tahun 6'].forEach(thn => {
       const countEl = document.getElementById('count-tab-' + thn);
       if (!countEl) return;
@@ -103,6 +124,7 @@
     const container = document.getElementById('pajskMuridChecklistContainer');
     if (!container) return;
 
+    togglePajskFieldsLock();
     updatePajskSelectedCounters();
 
     const searchInput = document.getElementById('pajsk_murid_search');
@@ -144,6 +166,7 @@
   }
 
   function togglePajskAnugerahField() {
+    togglePajskFieldsLock();
     const perkaraEl = document.getElementById('pajsk_perkara');
     const container = document.getElementById('pajskAnugerahContainer');
     const input = document.getElementById('pajsk_anugerah');
@@ -160,7 +183,7 @@
       if (pencapaianSelect) pencapaianSelect.required = false;
       if (markahContainer) markahContainer.classList.add('hidden');
 
-      document.getElementById('pajsk_markah_penglibatan').value = 0;
+      document.getElementById('pajsk_markah_pelibatan').value = 0;
       document.getElementById('pajsk_markah_pencapaian').value = 0;
       document.getElementById('pajsk_markah_jumlah').value = 0;
     } else {
@@ -179,7 +202,7 @@
   function calculatePajskScores() {
     const perkaraEl = document.getElementById('pajsk_perkara');
     if (perkaraEl && perkaraEl.value === 'Anugerah Khas') {
-      document.getElementById('pajsk_markah_penglibatan').value = 0;
+      document.getElementById('pajsk_markah_pelibatan').value = 0;
       document.getElementById('pajsk_markah_pencapaian').value = 0;
       document.getElementById('pajsk_markah_jumlah').value = 0;
       return;
@@ -188,13 +211,13 @@
     const peringkatEl = document.getElementById('pajsk_peringkat');
     if (!peringkatEl) return;
     const peringkat = peringkatEl.value;
-    const jenisEl = document.getElementById('pajsk_jenis_penglibatan');
+    const jenisEl = document.getElementById('pajsk_jenis_pelibatan');
     const pencapaianEl = document.getElementById('pajsk_pencapaian');
     const jenis = jenisEl ? jenisEl.value : 'Peserta';
     const pencapaian = pencapaianEl ? pencapaianEl.value : 'Penyertaan';
 
-    // Skema Markah Penglibatan PAJSK KPM (Maksimum 20)
-    const basePenglibatan = {
+    // Skema Markah Pelibatan PAJSK KPM (Maksimum 20)
+    const basePelibatan = {
       'Sekolah': 8,
       'Zon / Daerah': 11,
       'Negeri': 14,
@@ -202,11 +225,11 @@
       'Antarabangsa': 20
     };
 
-    let markahPenglibatan = basePenglibatan[peringkat] || 8;
+    let markahPelibatan = basePelibatan[peringkat] || 8;
     if (jenis.includes('Jawatankuasa') || jenis.includes('Pelibatan II')) {
-      markahPenglibatan = Math.max(0, markahPenglibatan - 2);
+      markahPelibatan = Math.max(0, markahPelibatan - 2);
     } else if (jenis.includes('Penyokong') || jenis.includes('Pelibatan III')) {
-      markahPenglibatan = Math.max(0, markahPenglibatan - 4);
+      markahPelibatan = Math.max(0, markahPelibatan - 4);
     }
 
     // Skema Markah Pencapaian PAJSK KPM (Maksimum 20)
@@ -222,13 +245,13 @@
       ? skemaPencapaian[peringkat][pencapaian]
       : 0;
 
-    document.getElementById('pajsk_markah_penglibatan').value = markahPenglibatan;
+    document.getElementById('pajsk_markah_pelibatan').value = markahPelibatan;
     document.getElementById('pajsk_markah_pencapaian').value = markahPencapaian;
     updatePajskTotal();
   }
 
   function updatePajskTotal() {
-    const p1 = parseInt(document.getElementById('pajsk_markah_penglibatan').value || 0, 10);
+    const p1 = parseInt(document.getElementById('pajsk_markah_pelibatan').value || 0, 10);
     const p2 = parseInt(document.getElementById('pajsk_markah_pencapaian').value || 0, 10);
     document.getElementById('pajsk_markah_jumlah').value = p1 + p2;
   }
@@ -242,7 +265,7 @@
     }
 
     const isAnugerahKhas = document.getElementById('pajsk_perkara').value === 'Anugerah Khas';
-    const markahPenglibatan = isAnugerahKhas ? 0 : parseInt(document.getElementById('pajsk_markah_penglibatan').value || 0, 10);
+    const markahPelibatan = isAnugerahKhas ? 0 : parseInt(document.getElementById('pajsk_markah_pelibatan').value || 0, 10);
     const markahPencapaian = isAnugerahKhas ? 0 : parseInt(document.getElementById('pajsk_markah_pencapaian').value || 0, 10);
 
     const selectedStudents = globalMuridList.filter(m => selectedPajskMuridIds.has(m.firebase_id || m.nama));
@@ -261,11 +284,11 @@
       program: document.getElementById('pajsk_program').value.trim(),
       tarikh: document.getElementById('pajsk_tarikh').value,
       peringkat: document.getElementById('pajsk_peringkat').value,
-      jenis_penglibatan: document.getElementById('pajsk_jenis_penglibatan').value,
+      jenis_pelibatan: document.getElementById('pajsk_jenis_pelibatan').value,
       pencapaian: isAnugerahKhas ? '-' : document.getElementById('pajsk_pencapaian').value,
-      markah_penglibatan: markahPenglibatan,
+      markah_pelibatan: markahPelibatan,
       markah_pencapaian: markahPencapaian,
-      jumlah_markah: markahPenglibatan + markahPencapaian
+      jumlah_markah: markahPelibatan + markahPencapaian
     };
 
     const recordsToSave = selectedStudents.map(m => ({
@@ -282,6 +305,7 @@
         hideLoading();
         if (res && res.status === 'success') {
           showToast(res.message);
+          const savedRecords = [...recordsToSave];
           document.getElementById('formPencapaian').reset();
           const today = new Date().toISOString().split('T')[0];
           document.getElementById('pajsk_tarikh').value = today;
@@ -290,6 +314,8 @@
           updatePajskSelectedCounters();
           calculatePajskScores();
           loadPajskData();
+          // Buka pratonton PDF secara automatik selepas berjaya simpan
+          generatePajskPDF(savedRecords);
         } else {
           showToast((res && res.message) || 'Gagal menyimpan rekod PAJSK.', 'error');
         }
@@ -298,7 +324,75 @@
         hideLoading();
         showToast('Ralat: ' + err.message, 'error');
       })
-      .addPenglibatanPencapaianBulk(recordsToSave);
+      .addPelibatanPencapaianBulk(recordsToSave);
+  }
+
+  function generatePajskPDF(records) {
+    if (!records || records.length === 0) return;
+    const first = records[0];
+    const logoBlock = appSettings.logo_base64
+      ? `<img src="${appSettings.logo_base64}" style="height:54px;width:54px;object-fit:contain;margin-right:12px;">`
+      : '';
+    const isAnugerah = first.perkara === 'Anugerah Khas';
+    const rowsHtml = records.map((rec, i) => `
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${i + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;color:#0f2557;">${escapeHtml(rec.nama_murid || '-')}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(rec.kelas || '-')}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(isAnugerah ? (rec.anugerah || 'Anugerah Khas') : (rec.pencapaian || '-'))}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;font-weight:bold;color:#b45309;">${isAnugerah ? '-' : (rec.jumlah_markah || 0)}</td>
+      </tr>
+    `).join('');
+
+    const htmlContent = `
+      <div style="font-family:Inter,Arial,sans-serif;color:#1e293b;padding:16px 20px;margin:0;line-height:1.4;background:#ffffff;">
+        <div style="display:flex;align-items:center;border-bottom:3px solid #0f2557;padding-bottom:8px;margin-bottom:14px;">
+          ${logoBlock}
+          <div>
+            <div style="font-size:15px;font-weight:800;color:#0f2557;text-transform:uppercase;">${escapeHtml(appSettings.nama_sekolah)}</div>
+            <div style="font-size:12px;font-weight:700;color:#b49020;">REKOD PELIBATAN &amp; PENCAPAIAN PAJSK</div>
+          </div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px;">
+          <tr>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;font-weight:bold;width:22%;">Program / Pertandingan</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:bold;color:#0f2557;">${escapeHtml(first.program || '-')}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;font-weight:bold;width:16%;">Tarikh</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;width:18%;">${escapeHtml(formatTarikhMY(first.tarikh))}</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;font-weight:bold;">Kategori / Perkara</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(first.kategori || '-')} &bull; ${escapeHtml(first.perkara || '-')}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;font-weight:bold;">Peringkat</td>
+            <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:bold;">${escapeHtml(first.peringkat || '-')}</td>
+          </tr>
+        </table>
+        <h4 style="background:#0f2557;color:#ffffff;padding:5px 10px;font-size:11px;font-weight:bold;border-radius:4px;margin-bottom:6px;">SENARAI MURID TERLIBAT (${records.length} ORANG)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+          <tr style="background:#f1f5f9;font-weight:bold;text-align:center;">
+            <td style="border:1px solid #cbd5e1;padding:6px;width:8%;">Bil</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Nama Murid</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;width:20%;">Kelas</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;width:20%;">${isAnugerah ? 'Anugerah' : 'Pencapaian'}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;width:14%;">Markah</td>
+          </tr>
+          ${rowsHtml}
+        </table>
+      </div>
+    `;
+
+    const fileName = `PAJSK_${(first.program || 'Program').replace(/\s+/g, '_')}.pdf`;
+    const opt = {
+      margin: [8, 8, 8, 8],
+      filename: fileName,
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    if (typeof openPdfPreviewModal === 'function') {
+      openPdfPreviewModal(`Pratonton PAJSK: ${first.program}`, htmlContent, opt);
+    }
   }
 
   let currentPajskGroups = [];
@@ -315,7 +409,7 @@
         const tbody = document.getElementById('tablePajskBody');
         if (tbody) tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-red-500">Ralat memuatkan rekod: ${escapeHtml(err.message)}</td></tr>`;
       })
-      .getPenglibatanPencapaianList();
+      .getPelibatanPencapaianList();
   }
 
   function resetPajskPageAndRender() {
@@ -326,6 +420,23 @@
   function goToPajskPage(page) {
     paginationState.pajsk = page;
     renderPajskTable();
+  }
+
+  function openPajskListModal() {
+    renderPajskTable();
+    const modal = document.getElementById('pajskListModal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  }
+
+  function closePajskListModal() {
+    const modal = document.getElementById('pajskListModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
   }
 
   function renderPajskTable() {
@@ -367,7 +478,10 @@
     });
 
     currentPajskGroups = Array.from(groupMap.values());
-    document.getElementById('pajskCountBadge').textContent = `${currentPajskGroups.length} Program (${filtered.length} Rekod)`;
+    const pajskBadge = document.getElementById('pajskCountBadge');
+    const pajskModalBadge = document.getElementById('pajskModalCountBadge');
+    if (pajskBadge) pajskBadge.textContent = currentPajskGroups.length;
+    if (pajskModalBadge) pajskModalBadge.textContent = `${currentPajskGroups.length} Program (${filtered.length} Rekod)`;
 
     if (currentPajskGroups.length === 0) {
       tbody.innerHTML = '<tr><td colspan="3" class="py-8 text-center text-slate-400">Tiada rekod pelibatan &amp; pencapaian ditemui.</td></tr>';
@@ -383,15 +497,10 @@
 
     tbody.innerHTML = pageItems.map((grp, idx) => {
       const groupIndex = startIndex + idx;
-      let badgeColor = 'bg-indigo-50 text-indigo-700';
-      if (grp.kategori === 'Kelab & Persatuan') badgeColor = 'bg-emerald-50 text-emerald-700';
-      if (grp.kategori === 'Sukan & Permainan') badgeColor = 'bg-amber-50 text-amber-700';
-      if (grp.kategori === 'Ko-Akademik') badgeColor = 'bg-purple-50 text-purple-700';
-
       const safeTitle = escapeHtml(`${grp.program} (${formatTarikhMY(grp.tarikh)})`).replace(/'/g, "\\'");
       return `
         <tr onclick="openPajskDetailModal(${groupIndex})" class="hover:bg-blue-50/60 cursor-pointer transition-colors group">
-          <td class="py-3.5 px-3 text-xs font-semibold text-slate-600 whitespace-nowrap align-top">
+          <td class="py-3.5 px-3 text-xs font-semibold text-slate-600 whitespace-nowrap align-top text-center">
             ${escapeHtml(formatTarikhMY(grp.tarikh))}
           </td>
           <td class="py-3.5 px-3">
@@ -401,14 +510,9 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5 mt-1">
               <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHtml(grp.peringkat)}</span>
-              ${grp.kategori ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${badgeColor}">${escapeHtml(grp.kategori)}</span>` : ''}
-              ${grp.perkara ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800">${escapeHtml(grp.perkara)}</span>` : ''}
-              ${grp.anugerah ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-50 text-purple-700">Anugerah: ${escapeHtml(grp.anugerah)}</span>` : ''}
-              ${grp.penganjur ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700">Anjuran: ${escapeHtml(grp.penganjur)}</span>` : ''}
-              <span class="text-[11px] text-slate-400">&bull; ${grp.records.length} murid (klik untuk papar)</span>
             </div>
           </td>
-          <td class="py-3.5 px-3 text-right align-top" onclick="event.stopPropagation()">
+          <td class="py-3.5 px-3 text-center align-top" onclick="event.stopPropagation()">
             <button type="button" onclick="confirmDeletePajskGroup(${groupIndex}, '${safeTitle}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition-colors">
               <i class="ph ph-trash"></i> Padam
             </button>
@@ -444,36 +548,85 @@
     }
 
     const hasData = globalPajskList.length > 0;
+    const thead = document.getElementById('theadPajskGrafTable');
+    const tbody = document.getElementById('tbodyPajskGrafTable');
+    const subtitle = document.getElementById('tablePajskGrafSubtitle');
+
     if (!hasData) {
       canvas.parentElement.classList.add('hidden');
       if (emptyEl) emptyEl.classList.remove('hidden');
+      if (thead) thead.innerHTML = '';
+      if (tbody) tbody.innerHTML = '<tr><td class="py-8 text-center text-slate-400">Tiada data pelibatan &amp; pencapaian untuk dipaparkan.</td></tr>';
       return;
     }
     canvas.parentElement.classList.remove('hidden');
     if (emptyEl) emptyEl.classList.add('hidden');
 
-    let labels = [];
+    const levels = ['Sekolah', 'Zon / Daerah', 'Negeri', 'Kebangsaan', 'Antarabangsa'];
+    let labels = levels;
     let datasets = [];
 
     if (filterType === 'pencapaian') {
-      // Graf Pencapaian: Johan, Naib Johan, Ke-3, Ke-4
-      labels = ['Johan', 'Naib Johan', 'Ke-3', 'Ke-4'];
-      const matchCounts = [
-        globalPajskList.filter(r => r.perkara !== 'Anugerah Khas' && isSameText(r.pencapaian, 'Johan')).length,
-        globalPajskList.filter(r => r.perkara !== 'Anugerah Khas' && isSameText(r.pencapaian, 'Naib Johan')).length,
-        globalPajskList.filter(r => r.perkara !== 'Anugerah Khas' && (isSameText(r.pencapaian, 'Ketiga') || isSameText(r.pencapaian, 'Ke-3'))).length,
-        globalPajskList.filter(r => r.perkara !== 'Anugerah Khas' && (isSameText(r.pencapaian, 'Keempat') || isSameText(r.pencapaian, 'Ke-4'))).length
+      // Graf Pencapaian: Johan, Naib Johan, Ke-3, Ke-4 bagi setiap peringkat
+      const isRankMatch = (item, rankKey) => {
+        if (item.perkara === 'Anugerah Khas') return false;
+        if (rankKey === 'Johan') return isSameText(item.pencapaian, 'Johan');
+        if (rankKey === 'Naib Johan') return isSameText(item.pencapaian, 'Naib Johan');
+        if (rankKey === 'Ke-3') return isSameText(item.pencapaian, 'Ketiga') || isSameText(item.pencapaian, 'Ke-3');
+        if (rankKey === 'Ke-4') return isSameText(item.pencapaian, 'Keempat') || isSameText(item.pencapaian, 'Ke-4');
+        return false;
+      };
+
+      const ranks = [
+        { key: 'Johan', label: 'Johan', color: '#f59e0b' },
+        { key: 'Naib Johan', label: 'Naib Johan', color: '#94a3b8' },
+        { key: 'Ke-3', label: 'Ke-3', color: '#b45309' },
+        { key: 'Ke-4', label: 'Ke-4', color: '#3b82f6' }
       ];
-      datasets = [{
-        label: 'Bilangan Pencapaian',
-        data: matchCounts,
-        backgroundColor: ['#f59e0b', '#94a3b8', '#b45309', '#3b82f6'],
+
+      datasets = ranks.map(rk => ({
+        label: rk.label,
+        data: levels.map(lvl =>
+          globalPajskList.filter(r => isSameText(r.peringkat, lvl) && isRankMatch(r, rk.key)).length
+        ),
+        backgroundColor: rk.color,
         borderRadius: 6,
-        maxBarThickness: 56
-      }];
+        maxBarThickness: 32
+      }));
+
+      if (subtitle) subtitle.textContent = 'Pecahan bilangan pencapaian (Johan, Naib Johan, Ke-3 & Ke-4) bagi setiap peringkat.';
+      if (thead) {
+        thead.innerHTML = `
+          <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200 text-center">
+            <th class="py-3 px-3 text-center">Peringkat</th>
+            <th class="py-3 px-3 text-center">Johan</th>
+            <th class="py-3 px-3 text-center">Naib Johan</th>
+            <th class="py-3 px-3 text-center">Ke-3</th>
+            <th class="py-3 px-3 text-center">Ke-4</th>
+            <th class="py-3 px-3 text-center">Jumlah</th>
+          </tr>
+        `;
+      }
+      if (tbody) {
+        tbody.innerHTML = levels.map((lvl, idx) => {
+          const j = datasets[0].data[idx];
+          const nj = datasets[1].data[idx];
+          const k3 = datasets[2].data[idx];
+          const k4 = datasets[3].data[idx];
+          const tot = j + nj + k3 + k4;
+          return `
+            <tr class="hover:bg-slate-50/80 text-center">
+              <td class="py-3 px-3 font-bold text-primary text-center">${escapeHtml(lvl)}</td>
+              <td class="py-3 px-3 font-semibold text-amber-600 text-center">${j}</td>
+              <td class="py-3 px-3 font-semibold text-slate-600 text-center">${nj}</td>
+              <td class="py-3 px-3 font-semibold text-amber-800 text-center">${k3}</td>
+              <td class="py-3 px-3 font-semibold text-blue-600 text-center">${k4}</td>
+              <td class="py-3 px-3 font-extrabold text-primary text-center">${tot}</td>
+            </tr>
+          `;
+        }).join('');
+      }
     } else {
-      const levels = ['Sekolah', 'Zon / Daerah', 'Negeri', 'Kebangsaan', 'Antarabangsa'];
-      labels = levels;
       const pelibatanCounts = levels.map(lvl =>
         globalPajskList.filter(r => isSameText(r.peringkat, lvl)).length
       );
@@ -505,6 +658,30 @@
           maxBarThickness: 48
         });
       }
+
+      if (subtitle) {
+        subtitle.textContent = filterType === 'pelibatan'
+          ? 'Bilangan pelibatan murid mengikut setiap peringkat.'
+          : 'Bilangan pelibatan dan pencapaian (menang) mengikut setiap peringkat.';
+      }
+      if (thead) {
+        thead.innerHTML = `
+          <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200 text-center">
+            <th class="py-3 px-3 text-center">Peringkat</th>
+            <th class="py-3 px-3 text-center">Pelibatan</th>
+            ${filterType === 'semua' ? '<th class="py-3 px-3 text-center">Pencapaian (Menang)</th>' : ''}
+          </tr>
+        `;
+      }
+      if (tbody) {
+        tbody.innerHTML = levels.map((lvl, idx) => `
+          <tr class="hover:bg-slate-50/80 text-center">
+            <td class="py-3 px-3 font-bold text-primary text-center">${escapeHtml(lvl)}</td>
+            <td class="py-3 px-3 font-bold text-blue-700 text-center">${pelibatanCounts[idx]}</td>
+            ${filterType === 'semua' ? `<td class="py-3 px-3 font-bold text-emerald-700 text-center">${pencapaianCounts[idx]}</td>` : ''}
+          </tr>
+        `).join('');
+      }
     }
 
     chartPajskStatsInstance = new Chart(canvas.getContext('2d'), {
@@ -520,6 +697,13 @@
           legend: { position: 'top' }
         },
         scales: {
+          x: {
+            grid: {
+              display: true,
+              color: '#cbd5e1',
+              lineWidth: 1
+            }
+          },
           y: {
             beginAtZero: true,
             ticks: { precision: 0 }
@@ -627,10 +811,10 @@
         (a.nama_murid || '').localeCompare((b.nama_murid || ''), 'ms', { sensitivity: 'base' })
       );
       tbody.innerHTML = sortedRecords.map((rec, i) => {
-        const markahP = rec.markah_penglibatan !== undefined ? rec.markah_penglibatan : (rec.markah_pelibatan || 0);
+        const markahP = rec.markah_pelibatan !== undefined ? rec.markah_pelibatan : (rec.markah_pelibatan || 0);
         const markahC = rec.markah_pencapaian || 0;
         const jumlah = rec.jumlah_markah !== undefined ? rec.jumlah_markah : (markahP + markahC);
-        const jenis = rec.jenis_penglibatan || rec.jenis_pelibatan || 'Peserta';
+        const jenis = rec.jenis_pelibatan || rec.jenis_pelibatan || 'Peserta';
         const isAnugerah = rec.perkara === 'Anugerah Khas';
         return `
           <tr class="hover:bg-slate-50/80">
@@ -708,8 +892,8 @@
     // Bagi setiap murid, ambil rekod pencapaian dengan markah tertinggi sahaja
     let rankedList = Array.from(studentMap.values()).map(stu => {
       const sortedRecs = [...stu.records].sort((a, b) => {
-        const markA = a.perkara === 'Anugerah Khas' ? 0 : (parseInt(a.jumlah_markah, 10) || ((parseInt(a.markah_penglibatan || a.markah_pelibatan, 10) || 0) + (parseInt(a.markah_pencapaian, 10) || 0)));
-        const markB = b.perkara === 'Anugerah Khas' ? 0 : (parseInt(b.jumlah_markah, 10) || ((parseInt(b.markah_penglibatan || b.markah_pelibatan, 10) || 0) + (parseInt(b.markah_pencapaian, 10) || 0)));
+        const markA = a.perkara === 'Anugerah Khas' ? 0 : (parseInt(a.jumlah_markah, 10) || ((parseInt(a.markah_pelibatan || a.markah_pelibatan, 10) || 0) + (parseInt(a.markah_pencapaian, 10) || 0)));
+        const markB = b.perkara === 'Anugerah Khas' ? 0 : (parseInt(b.jumlah_markah, 10) || ((parseInt(b.markah_pelibatan || b.markah_pelibatan, 10) || 0) + (parseInt(b.markah_pencapaian, 10) || 0)));
         if (markB !== markA) return markB - markA;
         return (b.tarikh || '').localeCompare(a.tarikh || '');
       });
@@ -717,7 +901,7 @@
       const best = sortedRecs[0] || {};
       const bestMark = best.perkara === 'Anugerah Khas'
         ? 0
-        : (parseInt(best.jumlah_markah, 10) || ((parseInt(best.markah_penglibatan || best.markah_pelibatan, 10) || 0) + (parseInt(best.markah_pencapaian, 10) || 0)));
+        : (parseInt(best.jumlah_markah, 10) || ((parseInt(best.markah_pelibatan || best.markah_pelibatan, 10) || 0) + (parseInt(best.markah_pencapaian, 10) || 0)));
 
       return {
         ...stu,
@@ -760,11 +944,18 @@
 
     if (rankedList.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Tiada rekod PAJSK murid ditemui.</td></tr>';
+      renderPaginationControls('paginationRekodPajsk', 0, 1, 'goToRekodPajskPage');
       return;
     }
 
-    tbody.innerHTML = rankedList.map((stu, idx) => {
-      const rank = idx + 1;
+    const totalPages = Math.max(1, Math.ceil(rankedList.length / ROWS_PER_PAGE));
+    if (paginationState.rekodPajsk > totalPages) paginationState.rekodPajsk = totalPages;
+    const startIndex = (paginationState.rekodPajsk - 1) * ROWS_PER_PAGE;
+    const pageItems = rankedList.slice(startIndex, startIndex + ROWS_PER_PAGE);
+
+    tbody.innerHTML = pageItems.map((stu, idx) => {
+      const originalIdx = startIndex + idx;
+      const rank = originalIdx + 1;
       let rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">${rank}</span>`;
       if (rank === 1) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-amber-950 font-extrabold text-xs shadow-xs">1</span>`;
       else if (rank === 2) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-slate-800 font-extrabold text-xs">2</span>`;
@@ -777,14 +968,14 @@
         : `${escapeHtml(best.pencapaian || '-')} — ${escapeHtml(best.program || '-')} (${escapeHtml(best.peringkat || '-')})`;
 
       return `
-        <tr onclick="openPajskMuridHistoryModal(${idx})" class="hover:bg-blue-50/60 cursor-pointer transition-colors group">
+        <tr onclick="openPajskMuridHistoryModal(${originalIdx})" class="hover:bg-blue-50/60 cursor-pointer transition-colors group">
           <td class="py-3 px-3 text-center">${rankBadge}</td>
           <td class="py-3 px-3">
             <div class="font-bold text-primary group-hover:text-primaryLight flex items-center gap-1.5">
               <span>${escapeHtml(stu.nama_murid)}</span>
               <i class="ph ph-arrow-square-out text-slate-400 group-hover:text-primary text-xs"></i>
             </div>
-            <div class="text-[11px] text-slate-400">${stu.records.length} rekod penglibatan/pencapaian (klik untuk papar semua)</div>
+            <div class="text-[11px] text-slate-400">${stu.records.length} rekod pelibatan/pencapaian (klik untuk papar semua)</div>
           </td>
           <td class="py-3 px-3 text-center text-xs font-medium text-slate-600 whitespace-nowrap">
             ${escapeHtml(stu.kelas || '-')}
@@ -800,6 +991,13 @@
         </tr>
       `;
     }).join('');
+
+    renderPaginationControls('paginationRekodPajsk', rankedList.length, paginationState.rekodPajsk, 'goToRekodPajskPage');
+  }
+
+  function goToRekodPajskPage(page) {
+    paginationState.rekodPajsk = page;
+    renderRekodPajskRankingTable();
   }
 
   function openPajskMuridHistoryModal(index) {
@@ -818,10 +1016,10 @@
     if (tbody) {
       tbody.innerHTML = stu.records.map((rec, i) => {
         const isAnugerah = rec.perkara === 'Anugerah Khas';
-        const markahP = rec.markah_penglibatan !== undefined ? rec.markah_penglibatan : (rec.markah_pelibatan || 0);
+        const markahP = rec.markah_pelibatan !== undefined ? rec.markah_pelibatan : (rec.markah_pelibatan || 0);
         const markahC = rec.markah_pencapaian || 0;
         const jumlah = rec.jumlah_markah !== undefined ? rec.jumlah_markah : (markahP + markahC);
-        const jenis = rec.jenis_penglibatan || rec.jenis_pelibatan || 'Peserta';
+        const jenis = rec.jenis_pelibatan || rec.jenis_pelibatan || 'Peserta';
         const isTop = i === 0 && stu.bestMark > 0 && !isAnugerah;
 
         return `
@@ -904,7 +1102,7 @@
                 loadPajskData();
               }
             })
-            .deletePenglibatanPencapaian(id);
+            .deletePelibatanPencapaian(id);
         });
       }
     );
@@ -980,7 +1178,7 @@
         <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200 text-center">
           <th class="py-3 px-3">Tarikh</th>
           <th class="py-3 px-3">Perjumpaan</th>
-          <th class="py-3 px-3 text-left">Unit</th>
+          <th class="py-3 px-3 text-center">Unit</th>
           <th class="py-3 px-3">Hadir</th>
           <th class="py-3 px-3">Tidak Hadir</th>
           <th class="py-3 px-3">Jumlah Ahli</th>
@@ -1071,7 +1269,7 @@
         <tr class="hover:bg-slate-50/80 transition-colors">
           <td class="py-3 px-3 text-xs font-medium text-slate-600 text-center whitespace-nowrap">${escapeHtml(formatTarikhMY(grp.tarikh))}</td>
           <td class="py-3 px-3 text-xs font-bold text-primary text-center whitespace-nowrap">Ke-${escapeHtml(grp.perjumpaan)}</td>
-          <td class="py-3 px-3 font-semibold text-primary">${escapeHtml(grp.unit)}</td>
+          <td class="py-3 px-3 font-semibold text-primary text-center">${escapeHtml(grp.unit)}</td>
           <td class="py-3 px-3 text-center font-bold text-emerald-700 text-xs">${hadir}</td>
           <td class="py-3 px-3 text-center font-bold text-red-600 text-xs">${tidakHadir}</td>
           <td class="py-3 px-3 text-center font-bold text-primary text-xs">${total}</td>
@@ -1372,7 +1570,11 @@
         },
         scales: {
           x: {
-            grid: { display: false },
+            grid: {
+              display: true,
+              color: '#cbd5e1',
+              lineWidth: 1
+            },
             ticks: {
               font: { size: 11, weight: '600' },
               color: '#334155'
