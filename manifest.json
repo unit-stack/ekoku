@@ -1,6 +1,6 @@
 {
   "name": "Sistem Pengurusan Kokurikulum Sekolah",
-  "short_name": "Koku Pro",
+  "short_name": "Pengurusan Koku",
   "description": "Sistem Pengurusan Kokurikulum, Kehadiran, Laporan & PAJSK Sekolah",
   "start_url": "./index.html",
   "scope": "./",
