@@ -1,5 +1,4 @@
-
-  // ==================== MODUL: KEHADIRAN MINGGUAN ====================
+// ==================== MODUL: KEHADIRAN MINGGUAN (script2)====================
   function updateAttUnitDropdown() {
     const kat = document.getElementById('att_kategori').value;
     const sel = document.getElementById('att_unit');
@@ -290,48 +289,63 @@
     }).join('');
 
     updateAttLiveCounters();
+    openAttListModal();
+  }
+
+  function openAttListModal() {
+    const modal = document.getElementById('attListModal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  }
+
+  function closeAttListModal() {
+    const modal = document.getElementById('attListModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
   }
 
   function onAttCheckboxChange(idx) {
-    const cb = document.querySelector(`.att-checkbox[data-idx="${idx}"]`);
     const row = document.getElementById(`att_row_${idx}`);
     const box = document.getElementById(`att_box_${idx}`);
-    if (cb && row && box) {
-      if (cb.checked) {
-        row.className = 'bg-emerald-50/40 transition-colors';
-        box.className = 'inline-flex items-center justify-center p-2 rounded-xl border cursor-pointer transition-colors bg-emerald-50 border-emerald-300';
-      } else {
-        row.className = 'bg-slate-50/60 transition-colors';
-        box.className = 'inline-flex items-center justify-center p-2 rounded-xl border cursor-pointer transition-colors bg-slate-50 border-slate-200';
-      }
+    const cb = document.querySelector(`.att-checkbox[data-idx="${idx}"]`);
+    if (!cb) return;
+    const isHadir = cb.checked;
+    if (row) {
+      row.className = `${isHadir ? 'bg-emerald-50/40' : 'bg-slate-50/60'} transition-colors`;
+    }
+    if (box) {
+      box.className = `inline-flex items-center justify-center p-2 rounded-xl border cursor-pointer transition-colors ${isHadir ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'}`;
     }
     updateAttLiveCounters();
-  }
-
-  function updateAttLiveCounters() {
-    const boxes = document.querySelectorAll('.att-checkbox');
-    let hadir = 0;
-    let tidak = 0;
-    boxes.forEach(cb => {
-      if (cb.checked) hadir++;
-      else tidak++;
-    });
-    document.getElementById('attLiveHadirBadge').innerHTML = `<i class="ph-fill ph-check-circle"></i> Hadir: ${hadir}`;
-    document.getElementById('attLiveTidakBadge').innerHTML = `<i class="ph-fill ph-x-circle"></i> Tidak Hadir: ${tidak}`;
   }
 
   function tandaiSemuaHadir() {
     document.querySelectorAll('.att-checkbox').forEach(cb => {
       cb.checked = true;
-      onAttCheckboxChange(cb.getAttribute('data-idx'));
+      onAttCheckboxChange(cb.dataset.idx);
     });
   }
 
   function nyahTandaSemuaHadir() {
     document.querySelectorAll('.att-checkbox').forEach(cb => {
       cb.checked = false;
-      onAttCheckboxChange(cb.getAttribute('data-idx'));
+      onAttCheckboxChange(cb.dataset.idx);
     });
+  }
+
+  function updateAttLiveCounters() {
+    const all = document.querySelectorAll('.att-checkbox');
+    let hadir = 0;
+    all.forEach(cb => { if (cb.checked) hadir++; });
+    const tidak = all.length - hadir;
+    const hBadge = document.getElementById('attLiveHadirBadge');
+    const tBadge = document.getElementById('attLiveTidakBadge');
+    if (hBadge) hBadge.innerHTML = `<i class="ph-fill ph-check-circle"></i> Hadir: ${hadir}`;
+    if (tBadge) tBadge.innerHTML = `<i class="ph-fill ph-x-circle"></i> Tidak Hadir: ${tidak}`;
   }
 
   function simpanKehadiran() {
@@ -340,21 +354,15 @@
     const unit = document.getElementById('att_unit').value;
     const tahun = document.getElementById('att_tahun').value;
 
-    if (!tarikh || !perjumpaan || !unit || !tahun) {
-      showToast('Sila lengkapkan Tarikh, Perjumpaan Ke-, Unit dan Tahun terlebih dahulu.', 'error');
-      return;
-    }
-
     const checkboxes = document.querySelectorAll('.att-checkbox');
     if (checkboxes.length === 0) {
-      showToast('Sila papar senarai murid terlebih dahulu sebelum menyimpan.', 'error');
+      showToast('Tiada senarai murid untuk disimpan.', 'error');
       return;
     }
 
     const rekod = {};
     checkboxes.forEach(cb => {
-      const key = cb.getAttribute('data-key');
-      rekod[key] = cb.checked ? 'Hadir' : 'Tidak Hadir';
+      rekod[cb.dataset.key] = cb.checked ? 'Hadir' : 'Tidak Hadir';
     });
 
     showLoading('Menyimpan rekod kehadiran...');
@@ -363,6 +371,7 @@
         hideLoading();
         if (res && res.status === 'success') {
           showToast(res.message);
+          closeAttListModal();
           loadKehadiranList();
         } else {
           showToast((res && res.message) || 'Gagal menyimpan kehadiran.', 'error');
@@ -373,80 +382,6 @@
         showToast('Ralat: ' + err.message, 'error');
       })
       .saveKehadiran({ tarikh, perjumpaan, unit, tahun, rekod });
-  }
-
-  // ==================== MODUL: LAPORAN PERJUMPAAN & PDF ====================
-  function updateLaporanUnitDropdown() {
-    const kat = document.getElementById('laporan_kategori').value;
-    const sel = document.getElementById('laporan_unit');
-    const filtered = globalUnitList.filter(u => u.kategori === kat).map(u => u.nama_unit).sort();
-    sel.innerHTML = '<option value="">Pilih Unit...</option>' + filtered.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-    checkLaporanStatus();
-  }
-
-  function onLaporanUnitChange() {
-    checkLaporanStatus();
-  }
-
-  function openLaporanGuruModal() {
-    const unit = document.getElementById('laporan_unit').value;
-    const container = document.getElementById('laporanGuruChecklistContainer');
-    const subtitle = document.getElementById('laporanGuruModalSubtitle');
-    const modal = document.getElementById('laporanGuruModal');
-    if (!modal || !container) return;
-
-    if (!unit) {
-      showToast('Sila pilih Unit Kokurikulum terlebih dahulu.', 'error');
-      return;
-    }
-
-    if (subtitle) subtitle.textContent = `Guru penasihat bagi unit: ${unit}`;
-
-    const matchedGuru = globalGuruList
-      .filter(g =>
-        isSameText(g.unit_beruniform, unit) ||
-        isSameText(g.kelab_persatuan, unit) ||
-        isSameText(g.sukan_permainan, unit)
-      )
-      .sort((a, b) => (a.nama || '').localeCompare((b.nama || ''), 'ms', { sensitivity: 'base' }));
-
-    const currentNames = (document.getElementById('laporan_guru').value || '')
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean);
-
-    if (matchedGuru.length === 0) {
-      container.innerHTML = `<p class="py-6 text-center text-xs text-slate-400">Tiada guru penasihat berdaftar bagi unit ${escapeHtml(unit)}.</p>`;
-    } else {
-      container.innerHTML = matchedGuru.map((g, idx) => {
-        const isChecked = currentNames.some(n => isSameText(n, g.nama));
-        return `
-          <label class="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-blue-50/70 transition-colors">
-            <input type="checkbox" ${isChecked ? 'checked' : ''} value="${escapeHtml(g.nama)}" onchange="updateLaporanGuruSelectedCount()" class="laporan-guru-cb w-4 h-4 accent-primary rounded cursor-pointer shrink-0">
-            <span class="text-xs sm:text-sm font-semibold text-primary">${escapeHtml(g.nama)}</span>
-          </label>
-        `;
-      }).join('');
-    }
-
-    updateLaporanGuruSelectedCount();
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-
-  function closeLaporanGuruModal() {
-    const modal = document.getElementById('laporanGuruModal');
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-  }
-
-  function tickAllLaporanGuru(state) {
-    document.querySelectorAll('.laporan-guru-cb').forEach(cb => {
-      cb.checked = !!state;
-    });
-    updateLaporanGuruSelectedCount();
   }
 
   function updateLaporanGuruSelectedCount() {
@@ -681,6 +616,7 @@
         hideLoading();
         if (res && res.status === 'success') {
           showToast(res.message);
+          const savedLaporan = { ...payload };
           document.getElementById('formLaporan').reset();
           const lapMasa = document.getElementById('laporan_masa');
           if (lapMasa) lapMasa.value = appSettings.masa_perjumpaan || '2:00 - 4:00 Petang';
@@ -688,6 +624,8 @@
           document.getElementById('laporanImagePreview').innerHTML = '';
           checkLaporanStatus();
           loadLaporanData();
+          // Buka pratonton PDF secara automatik selepas berjaya simpan
+          previewLaporanPDFFromObject(savedLaporan);
         } else {
           showToast((res && res.message) || 'Gagal menyimpan laporan.', 'error');
         }
@@ -697,6 +635,13 @@
         showToast('Ralat: ' + err.message, 'error');
       })
       .addLaporan(payload);
+  }
+
+  function previewLaporanPDFFromObject(lap) {
+    if (!lap) return;
+    globalLaporanList.unshift(lap);
+    generateLaporanPDF(0);
+    globalLaporanList.shift();
   }
 
   function loadLaporanData() {
@@ -769,9 +714,9 @@
     });
 
     const badgeEl = document.getElementById('laporanCountBadge');
-    if (badgeEl) {
-      badgeEl.textContent = `${filteredLaporan.length} Laporan`;
-    }
+    const modalBadgeEl = document.getElementById('laporanModalCountBadge');
+    if (badgeEl) badgeEl.textContent = filteredLaporan.length;
+    if (modalBadgeEl) modalBadgeEl.textContent = `${filteredLaporan.length} Laporan`;
 
     if (filteredLaporan.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400">Tiada laporan sepadan dengan tapisan.</td></tr>';
@@ -823,6 +768,24 @@
   function goToLaporanPage(page) {
     paginationState.laporan = page;
     renderLaporanTable();
+  }
+
+  function openLaporanArchiveModal() {
+    updateFilterLaporanUnit();
+    renderLaporanTable();
+    const modal = document.getElementById('laporanArchiveModal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  }
+
+  function closeLaporanArchiveModal() {
+    const modal = document.getElementById('laporanArchiveModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
   }
 
   function renderEditLaporanImagePreview() {
