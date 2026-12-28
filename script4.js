@@ -1,5 +1,4 @@
-
-  // ==================== MODUL: FAIL UNIT - CARTA ORGANISASI ====================
+// ==================== MODUL: FAIL UNIT - CARTA ORGANISASI (script4)====================
   let globalCartaList = [];
   let cartaMembersCache = {
     all: [],
@@ -305,6 +304,8 @@
         if (res && res.status === 'success') {
           showToast(res.message);
           loadCartaOrganisasiData();
+          // Buka pratonton PDF secara automatik selepas berjaya simpan
+          buildAndDownloadCartaPDF(payload);
         } else {
           showToast((res && res.message) || 'Gagal menyimpan carta organisasi.', 'error');
         }
@@ -319,6 +320,7 @@
   function renderCartaTable() {
     const tbody = document.getElementById('tableCartaBody');
     const badge = document.getElementById('cartaCountBadge');
+    const modalBadge = document.getElementById('cartaModalCountBadge');
     if (!tbody) return;
 
     const katFilter = (document.getElementById('filterCartaKategori') || {}).value || '';
@@ -330,7 +332,8 @@
       return true;
     });
 
-    if (badge) badge.textContent = `${filtered.length} Unit`;
+    if (badge) badge.textContent = filtered.length;
+    if (modalBadge) modalBadge.textContent = `${filtered.length} Unit`;
 
     if (filtered.length === 0) {
       tbody.innerHTML = '<tr><td colspan="3" class="py-8 text-center text-slate-400">Belum ada carta organisasi disimpan.</td></tr>';
@@ -368,8 +371,27 @@
   function editCartaFromTable(idx) {
     const item = globalCartaList[idx];
     if (!item) return;
+    closeCartaListModal();
     fillCartaForm(item);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openCartaListModal() {
+    updateFilterCartaUnit();
+    renderCartaTable();
+    const modal = document.getElementById('cartaListModal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  }
+
+  function closeCartaListModal() {
+    const modal = document.getElementById('cartaListModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
   }
 
   function confirmDeleteCarta(docId, label) {
@@ -555,10 +577,7 @@
         <tr class="hover:bg-slate-50/80 transition-colors">
           <td class="py-3 px-3 text-center text-slate-500">${idx + 1}</td>
           <td class="py-3 px-3 font-semibold text-primary">${escapeHtml(m.nama || '-')}</td>
-          <td class="py-3 px-3 text-center text-xs">
-            <div class="font-semibold text-slate-700">${escapeHtml(m.tahun || '-')}</div>
-            <div class="text-slate-500">${escapeHtml(m.kelas || '-')}</div>
-          </td>
+          <td class="py-3 px-3 text-center text-xs font-medium text-slate-700">${escapeHtml(m.kelas || '-')}</td>
           <td class="py-3 px-3">
             <div class="flex flex-wrap gap-1">
               ${m.unit_beruniform ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700">${escapeHtml(m.unit_beruniform)}</span>` : ''}
@@ -692,7 +711,7 @@
 
     const seenPajskKeys = new Set();
     const pajskRecords = rawPajskRecords.filter(r => {
-      const jenis = (r.jenis_penglibatan || r.jenis_pelibatan || '').trim().toLowerCase();
+      const jenis = (r.jenis_pelibatan || r.jenis_pelibatan || '').trim().toLowerCase();
       const capaian = (r.perkara === 'Anugerah Khas' ? (r.anugerah || 'Anugerah Khas') : (r.pencapaian || '-')).trim().toLowerCase();
       const dedupeKey = [
         (r.tarikh || '').trim().toLowerCase(),
@@ -709,7 +728,7 @@
 
     const pajskHtml = pajskRecords.length > 0
       ? pajskRecords.map((r, i) => {
-          const jenis = r.jenis_penglibatan || r.jenis_pelibatan || '-';
+          const jenis = r.jenis_pelibatan || r.jenis_pelibatan || '-';
           const capaian = r.perkara === 'Anugerah Khas' ? (r.anugerah || 'Anugerah Khas') : (r.pencapaian || '-');
           return `
             <tr>
