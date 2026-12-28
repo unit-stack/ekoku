@@ -1,5 +1,4 @@
-
-// ==================== STATE GLOBAL ====================
+// ==================== STATE GLOBAL (script)====================
   let globalUnitList = [];
   let globalMuridList = [];
   let globalGuruList = [];
@@ -28,6 +27,7 @@
   const paginationState = {
     laporan: 1,
     pajsk: 1,
+    rekodPajsk: 1,
     unit: 1,
     murid: 1,
     guru: 1
@@ -350,11 +350,11 @@
 
     // Kemaskini gaya bar navigasi bawah mudah alih
     document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
-      btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-primary font-medium transition-all';
+      btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-blue-200 hover:text-white font-medium transition-all';
     });
     const activeMobileMenu = document.getElementById('mnav-' + group);
     if (activeMobileMenu) {
-      activeMobileMenu.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-primary bg-primary/10 font-bold transition-all';
+      activeMobileMenu.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-accent bg-white/10 font-bold transition-all';
     }
 
     const topSubBar = document.getElementById('topSubmenuBar');
@@ -436,9 +436,9 @@
       kehadiran: '<i class="ph-fill ph-check-square-offset text-accent lg:text-primary"></i> <span>Kehadiran Mingguan</span>',
       laporan: '<i class="ph-fill ph-file-pdf text-accent lg:text-primary"></i> <span>Laporan &amp; Jana PDF</span>',
       'statistik-perjumpaan': '<i class="ph-fill ph-chart-bar text-accent lg:text-primary"></i> <span>Perjumpaan &rsaquo; Statistik</span>',
-      pencapaian: '<i class="ph-fill ph-trophy text-accent lg:text-primary"></i> <span>Penglibatan &amp; Pencapaian</span>',
+      pencapaian: '<i class="ph-fill ph-trophy text-accent lg:text-primary"></i> <span>Pelibatan &amp; Pencapaian</span>',
       'rekod-pajsk': '<i class="ph-fill ph-ranking text-accent lg:text-primary"></i> <span>Rekod PAJSK (Ranking Murid)</span>',
-      'statistik-pajsk': '<i class="ph-fill ph-chart-bar text-accent lg:text-primary"></i> <span>Penglibatan &amp; Pencapaian &rsaquo; Statistik</span>',
+      'statistik-pajsk': '<i class="ph-fill ph-chart-bar text-accent lg:text-primary"></i> <span>Pelibatan &amp; Pencapaian &rsaquo; Statistik</span>',
       'carta-organisasi': '<i class="ph-fill ph-tree-structure text-accent lg:text-primary"></i> <span>Fail Unit &rsaquo; Carta Organisasi</span>',
       'pelaporan-unit': '<i class="ph-fill ph-user-list text-accent lg:text-primary"></i> <span>Fail Unit &rsaquo; Pelaporan (Profil Murid)</span>',
       unit: '<i class="ph-fill ph-folders text-accent lg:text-primary"></i> <span>Admin &rsaquo; Pengurusan Unit</span>',
@@ -880,10 +880,10 @@
 
   function confirmDeleteAllPajsk() {
     openConfirmDeleteModal(
-      'Padam Semua Penglibatan & Pencapaian',
-      'Adakah anda pasti mahu memadam SEMUA rekod penglibatan dan pencapaian PAJSK daripada pangkalan data? Tindakan ini tidak boleh dikembalikan.',
+      'Padam Semua Pelibatan & Pencapaian',
+      'Adakah anda pasti mahu memadam SEMUA rekod pelibatan dan pencapaian PAJSK daripada pangkalan data? Tindakan ini tidak boleh dikembalikan.',
       function() {
-        showLoading('Memadam semua rekod penglibatan & pencapaian...');
+        showLoading('Memadam semua rekod pelibatan & pencapaian...');
         google.script.run
           .withSuccessHandler(function(res) {
             hideLoading();
@@ -898,7 +898,7 @@
             hideLoading();
             showToast('Ralat: ' + err.message, 'error');
           })
-          .deleteAllPenglibatanPencapaian();
+          .deleteAllPelibatanPencapaian();
       }
     );
   }
