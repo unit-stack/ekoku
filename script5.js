@@ -1,5 +1,4 @@
-
-  // ==================== MODUL: DATA MURID ====================
+// ==================== MODUL: DATA MURID ====================
   function loadMuridData() {
     google.script.run
       .withSuccessHandler(function(res) {
