@@ -2246,12 +2246,27 @@
   <script src="script4.js"></script>
   <script src="script5.js"></script>
 
-  <!-- Pendaftaran Service Worker PWA -->
+  <!-- Pendaftaran Service Worker PWA & Auto-Refresh apabila kod di GitHub berubah -->
   <script>
     if ('serviceWorker' in navigator) {
+      let refreshing = false;
+
+      // Refresh halaman secara automatik apabila Service Worker baharu mengambil alih
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
+      });
+
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then((reg) => console.log('PWA Service Worker berjaya didaftarkan:', reg.scope))
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => {
+            console.log('PWA Service Worker berjaya didaftarkan:', reg.scope);
+            // Semak kemaskini baharu serta-merta & setiap 60 saat
+            reg.update();
+            setInterval(() => reg.update(), 60000);
+          })
           .catch((err) => console.warn('Pendaftaran Service Worker gagal:', err));
       });
     }
