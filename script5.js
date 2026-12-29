@@ -1,4 +1,5 @@
-// ==================== MODUL: DATA MURID ====================
+
+  // ==================== MODUL: DATA MURID (script5)====================
   function loadMuridData() {
     google.script.run
       .withSuccessHandler(function(res) {
@@ -6,6 +7,7 @@
           globalMuridList = res.data || [];
           const welcomeEl = document.getElementById('statWelcomeMurid');
           if (welcomeEl) welcomeEl.textContent = globalMuridList.length;
+          if (typeof syncUnitsFromCsvData === 'function') syncUnitsFromCsvData();
           populateTahunAndKelasFilters();
           renderMuridTable();
         }
@@ -378,6 +380,7 @@
           globalGuruList = res.data || [];
           const welcomeEl = document.getElementById('statWelcomeGuru');
           if (welcomeEl) welcomeEl.textContent = globalGuruList.length;
+          if (typeof syncUnitsFromCsvData === 'function') syncUnitsFromCsvData();
           renderGuruTable();
         }
       })
