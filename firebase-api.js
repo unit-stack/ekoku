@@ -8,7 +8,7 @@
 
 const FIRESTORE_CONFIG = {
   projectId: 'koku-pro',
-  apiKey: 'AUT_API_KEY',
+  apiKey: 'AIzaSyDgyqe3xIKVdpFRREIYtWRckRfvLN7nGkc',
   get baseUrl() {
     return `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/`;
   }
@@ -480,6 +480,12 @@ const FirestoreAPI = {
     const count = await this.deleteAllInCollection('penglibatan_pencapaian');
     return { status: 'success', message: `${count} rekod penglibatan & pencapaian berjaya dipadam sepenuhnya.` };
   },
+
+  // Alias bagi panggilan frontend yang menggunakan ejaan "Pelibatan"
+  addPelibatanPencapaianBulk(dataArray) { return this.addPenglibatanPencapaianBulk(dataArray); },
+  getPelibatanPencapaianList() { return this.getPenglibatanPencapaianList(); },
+  deletePelibatanPencapaian(id) { return this.deletePenglibatanPencapaian(id); },
+  deleteAllPelibatanPencapaian() { return this.deleteAllPenglibatanPencapaian(); },
 
   // --- TETAPAN ---
   async getAppSettings() {
