@@ -624,10 +624,10 @@
       const defaultSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0b2545"/><path d="M256 120L80 208l176 88 144-72v96h32v-112L256 120z" fill="#c59b27"/><path d="M144 256v80c0 24 50 56 112 56s112-32 112-56v-80l-112 56-112-56z" fill="#ffffff"/></svg>`;
       const fallbackIcon = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(defaultSvg);
       const iconUrl = logoBase64 || fallbackIcon;
-      const iconType = logoBase64
-        ? (logoBase64.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png')
-        : 'image/svg+xml';
-
+  // Jana manifest.json secara dinamik (PWA) dengan sentiasa guna icon-192.png & icon-512.png
+  let currentManifestObjectUrl = null;
+  function updatePwaManifest(schoolName) {
+    try {
       const manifest = {
         name: schoolName || 'Sistem Pengurusan Kokurikulum Sekolah',
         short_name: (schoolName || 'Kokurikulum').slice(0, 18),
@@ -639,15 +639,15 @@
         theme_color: '#0b2545',
         icons: [
           {
-            src: iconUrl,
+            src: new URL('./icon-192.png', window.location.href).href,
             sizes: '192x192',
-            type: iconType,
+            type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: iconUrl,
+            src: new URL('./icon-512.png', window.location.href).href,
             sizes: '512x512',
-            type: iconType,
+            type: 'image/png',
             purpose: 'any maskable'
           }
         ]
@@ -662,10 +662,10 @@
       }
 
       const appleIcon = document.getElementById('appleTouchIconLink');
-      if (appleIcon) appleIcon.setAttribute('href', iconUrl);
+      if (appleIcon) appleIcon.setAttribute('href', './icon-192.png');
 
       const favicon = document.getElementById('faviconLink');
-      if (favicon) favicon.setAttribute('href', iconUrl);
+      if (favicon) favicon.setAttribute('href', './icon-192.png');
     } catch (err) {
       console.warn('Gagal menjana manifest PWA:', err);
     }
