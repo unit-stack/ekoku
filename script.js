@@ -1,4 +1,5 @@
-// ==================== STATE GLOBAL (script)====================
+
+  // ==================== STATE GLOBAL (script)====================
   let globalUnitList = [];
   let globalMuridList = [];
   let globalGuruList = [];
@@ -624,10 +625,10 @@
       const defaultSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0b2545"/><path d="M256 120L80 208l176 88 144-72v96h32v-112L256 120z" fill="#c59b27"/><path d="M144 256v80c0 24 50 56 112 56s112-32 112-56v-80l-112 56-112-56z" fill="#ffffff"/></svg>`;
       const fallbackIcon = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(defaultSvg);
       const iconUrl = logoBase64 || fallbackIcon;
-  // Jana manifest.json secara dinamik (PWA) dengan sentiasa guna icon-192.png & icon-512.png
-  let currentManifestObjectUrl = null;
-  function updatePwaManifest(schoolName) {
-    try {
+      const iconType = logoBase64
+        ? (logoBase64.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png')
+        : 'image/svg+xml';
+
       const manifest = {
         name: schoolName || 'Sistem Pengurusan Kokurikulum Sekolah',
         short_name: (schoolName || 'Kokurikulum').slice(0, 18),
@@ -639,15 +640,15 @@
         theme_color: '#0b2545',
         icons: [
           {
-            src: new URL('./icon-192.png', window.location.href).href,
+            src: iconUrl,
             sizes: '192x192',
-            type: 'image/png',
+            type: iconType,
             purpose: 'any maskable'
           },
           {
-            src: new URL('./icon-512.png', window.location.href).href,
+            src: iconUrl,
             sizes: '512x512',
-            type: 'image/png',
+            type: iconType,
             purpose: 'any maskable'
           }
         ]
@@ -662,10 +663,10 @@
       }
 
       const appleIcon = document.getElementById('appleTouchIconLink');
-      if (appleIcon) appleIcon.setAttribute('href', './icon-192.png');
+      if (appleIcon) appleIcon.setAttribute('href', iconUrl);
 
       const favicon = document.getElementById('faviconLink');
-      if (favicon) favicon.setAttribute('href', './icon-192.png');
+      if (favicon) favicon.setAttribute('href', iconUrl);
     } catch (err) {
       console.warn('Gagal menjana manifest PWA:', err);
     }
@@ -904,22 +905,48 @@
   }
 
   // ==================== MODUL: UNIT KOKURIKULUM ====================
+  function syncUnitsFromCsvData() {
+    const unitMap = new Map();
+
+    const addEntry = (kategori, nama) => {
+      const cleanName = String(nama || '').trim();
+      if (!cleanName) return;
+      const key = `${kategori}||${cleanName.toLowerCase()}`;
+      if (!unitMap.has(key)) {
+        unitMap.set(key, {
+          kategori: kategori,
+          nama_unit: cleanName,
+          firebase_id: ''
+        });
+      }
+    };
+
+    // Jana senarai unit secara automatik daripada data murid & guru (CSV)
+    globalMuridList.forEach(m => {
+      addEntry('Unit Beruniform', m.unit_beruniform);
+      addEntry('Kelab & Persatuan', m.kelab_persatuan);
+      addEntry('Sukan & Permainan', m.sukan_permainan);
+    });
+
+    globalGuruList.forEach(g => {
+      addEntry('Unit Beruniform', g.unit_beruniform);
+      addEntry('Kelab & Persatuan', g.kelab_persatuan);
+      addEntry('Sukan & Permainan', g.sukan_permainan);
+    });
+
+    globalUnitList = Array.from(unitMap.values()).sort((a, b) =>
+      (a.kategori || '').localeCompare((b.kategori || ''), 'ms', { sensitivity: 'base' }) ||
+      (a.nama_unit || '').localeCompare((b.nama_unit || ''), 'ms', { sensitivity: 'base' })
+    );
+
+    const welcomeEl = document.getElementById('statWelcomeUnits');
+    if (welcomeEl) welcomeEl.textContent = globalUnitList.length;
+    populateUnitDropdowns();
+    renderUnitTable();
+  }
+
   function loadUnitData() {
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.status === 'success') {
-          globalUnitList = res.data || [];
-          const welcomeEl = document.getElementById('statWelcomeUnits');
-          if (welcomeEl) welcomeEl.textContent = globalUnitList.length;
-          populateUnitDropdowns();
-          renderUnitTable();
-        }
-      })
-      .withFailureHandler(function(err) {
-        const tbody = document.getElementById('tableUnitBody');
-        if (tbody) tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-red-500">Ralat memuatkan unit: ${escapeHtml(err.message)}</td></tr>`;
-      })
-      .getUnitKokuList();
+    syncUnitsFromCsvData();
   }
 
   function populateUnitDropdowns() {
@@ -979,7 +1006,7 @@
     document.getElementById('unitCountBadge').textContent = globalUnitList.length + ' Unit';
 
     if (globalUnitList.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400">Tiada unit berdaftar lagi.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400">Tiada unit ditemui. Sila muat naik fail CSV murid atau guru.</td></tr>';
       renderPaginationControls('paginationUnit', 0, 1, 'goToUnitPage');
       return;
     }
@@ -995,20 +1022,29 @@
     const startIndex = (paginationState.unit - 1) * ROWS_PER_PAGE;
     const pageItems = sorted.slice(startIndex, startIndex + ROWS_PER_PAGE);
 
+    const fieldMap = {
+      'Unit Beruniform': 'unit_beruniform',
+      'Kelab & Persatuan': 'kelab_persatuan',
+      'Sukan & Permainan': 'sukan_permainan'
+    };
+
     tbody.innerHTML = pageItems.map((u, idx) => {
       let badgeColor = 'bg-indigo-50 text-indigo-700';
       if (u.kategori === 'Kelab & Persatuan') badgeColor = 'bg-emerald-50 text-emerald-700';
       if (u.kategori === 'Sukan & Permainan') badgeColor = 'bg-amber-50 text-amber-700';
-      const safeName = escapeHtml(u.nama_unit).replace(/'/g, "\\'");
+
+      const fieldKey = fieldMap[u.kategori];
+      const memberCount = fieldKey
+        ? globalMuridList.filter(m => isSameText(m[fieldKey], u.nama_unit)).length
+        : 0;
+
       return `
-        <tr class="hover:bg-slate-50/80 transition-colors">
-          <td class="py-3 px-3 text-slate-500">${startIndex + idx + 1}</td>
-          <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeColor}">${escapeHtml(u.kategori)}</span></td>
-          <td class="py-3 px-3 font-semibold text-primary">${escapeHtml(u.nama_unit)}</td>
-          <td class="py-3 px-3 text-right">
-            <button type="button" onclick="confirmDeleteUnit('${u.firebase_id}', '${safeName}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition-colors">
-              <i class="ph ph-trash"></i> Padam
-            </button>
+        <tr class="hover:bg-slate-50/80 transition-colors text-center">
+          <td class="py-3 px-3 text-slate-500 text-center">${startIndex + idx + 1}</td>
+          <td class="py-3 px-3 text-center"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeColor}">${escapeHtml(u.kategori)}</span></td>
+          <td class="py-3 px-3 font-semibold text-primary text-center">${escapeHtml(u.nama_unit)}</td>
+          <td class="py-3 px-3 text-center">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-primary text-xs font-bold">${memberCount} Murid</span>
           </td>
         </tr>
       `;
