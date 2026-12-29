@@ -438,7 +438,7 @@ const FirestoreAPI = {
   },
 
   // --- PAJSK ---
-  async addPenglibatanPencapaianBulk(dataArray) {
+  async addPelibatanPencapaianBulk(dataArray) {
     if (!Array.isArray(dataArray) || dataArray.length === 0) {
       return { status: 'error', message: 'Tiada rekod murid untuk disimpan.' };
     }
@@ -448,7 +448,7 @@ const FirestoreAPI = {
       item.timestamp = timestamp;
       return {
         update: {
-          name: `projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents/penglibatan_pencapaian/${uid}`,
+          name: `projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents/pelibatan_pencapaian/${uid}`,
           fields: jsToFirestore(item).fields
         }
       };
@@ -459,14 +459,14 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ writes })
     });
-    if (res.ok) return { status: 'success', message: `${dataArray.length} rekod penglibatan & pencapaian berjaya disimpan!` };
+    if (res.ok) return { status: 'success', message: `${dataArray.length} rekod pelibatan & pencapaian berjaya disimpan!` };
     return { status: 'error', message: 'Ralat Pukal Firestore.' };
   },
 
-  async getPenglibatanPencapaianList() {
-    const url = `${FIRESTORE_CONFIG.baseUrl}penglibatan_pencapaian?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
+  async getPelibatanPencapaianList() {
+    const url = `${FIRESTORE_CONFIG.baseUrl}pelibatan_pencapaian?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
-    if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod penglibatan & pencapaian.' };
+    if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod pelibatan & pencapaian.' };
     const data = await res.json();
     const list = (data.documents || []).map(firestoreToJs).sort((a, b) => {
       if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
@@ -475,17 +475,17 @@ const FirestoreAPI = {
     return { status: 'success', data: list };
   },
 
-  deletePenglibatanPencapaian(id) { return this.deleteDoc('penglibatan_pencapaian', id); },
-  async deleteAllPenglibatanPencapaian() {
-    const count = await this.deleteAllInCollection('penglibatan_pencapaian');
-    return { status: 'success', message: `${count} rekod penglibatan & pencapaian berjaya dipadam sepenuhnya.` };
+  deletePelibatanPencapaian(id) { return this.deleteDoc('pelibatan_pencapaian', id); },
+  async deleteAllPelibatanPencapaian() {
+    const count = await this.deleteAllInCollection('pelibatan_pencapaian');
+    return { status: 'success', message: `${count} rekod pelibatan & pencapaian berjaya dipadam sepenuhnya.` };
   },
 
   // Alias bagi panggilan frontend yang menggunakan ejaan "Pelibatan"
-  addPelibatanPencapaianBulk(dataArray) { return this.addPenglibatanPencapaianBulk(dataArray); },
-  getPelibatanPencapaianList() { return this.getPenglibatanPencapaianList(); },
-  deletePelibatanPencapaian(id) { return this.deletePenglibatanPencapaian(id); },
-  deleteAllPelibatanPencapaian() { return this.deleteAllPenglibatanPencapaian(); },
+  addPelibatanPencapaianBulk(dataArray) { return this.addPelibatanPencapaianBulk(dataArray); },
+  getPelibatanPencapaianList() { return this.getPelibatanPencapaianList(); },
+  deletePelibatanPencapaian(id) { return this.deletePelibatanPencapaian(id); },
+  deleteAllPelibatanPencapaian() { return this.deleteAllPelibatanPencapaian(); },
 
   // --- TETAPAN ---
   async getAppSettings() {
