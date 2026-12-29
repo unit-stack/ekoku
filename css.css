@@ -43,6 +43,45 @@
     margin-right: auto;
   }
 
+  /* Kedudukan sentiasa center bagi 6 modul utama */
+  #view-kehadiran,
+  #view-laporan,
+  #view-pencapaian,
+  #view-rekod-pajsk,
+  #view-carta-organisasi,
+  #view-pelaporan-unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  #view-kehadiran.hidden,
+  #view-laporan.hidden,
+  #view-pencapaian.hidden,
+  #view-rekod-pajsk.hidden,
+  #view-carta-organisasi.hidden,
+  #view-pelaporan-unit.hidden {
+    display: none !important;
+  }
+
+  #view-kehadiran > .card-shadow,
+  #view-laporan > .card-shadow,
+  #view-pencapaian > .card-shadow,
+  #view-rekod-pajsk > .card-shadow,
+  #view-carta-organisasi > .card-shadow,
+  #view-pelaporan-unit > .card-shadow,
+  #view-kehadiran > div,
+  #view-laporan > div,
+  #view-pencapaian > div,
+  #view-rekod-pajsk > div,
+  #view-carta-organisasi > div,
+  #view-pelaporan-unit > div {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    width: 100%;
+  }
+
   /* Pastikan semua paparan modal sentiasa berada tepat di tengah skrin (horizontal & vertical) */
   [id$="Modal"] {
     align-items: center !important;
@@ -102,6 +141,32 @@
 
   #view-unit .card-shadow {
     width: 100% !important;
+  }
+
+  /* Gaya paparan Senarai Murid Berdaftar seragam seperti Senarai Guru Penasihat */
+  #view-murid > div {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  #view-murid .card-shadow {
+    width: 100% !important;
+  }
+
+  #view-murid .lg\:col-span-8 > div:first-child,
+  #view-guru .lg\:col-span-8 > div:first-child {
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+
+  #view-murid table td,
+  #view-guru table td {
+    vertical-align: middle;
+  }
+
+  #view-utama .grid > .card-shadow > div:last-child,
+  #view-statistik .grid > .card-shadow > div:first-child {
+    text-align: center !important;
   }
 
   /* Kad ringkasan di Halaman Utama & Statistik Admin: lebar penuh seperti asal tetapi align center */
