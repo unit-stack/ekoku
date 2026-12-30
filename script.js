@@ -17,6 +17,7 @@
     nama_sekolah: 'Sistem Kokurikulum Sekolah',
     masa_perjumpaan: '2:00 - 4:00 Petang',
     logo_base64: '',
+    bg_base64: '',
     admin_id: 'admin',
     admin_pass: 'admin123'
   };
@@ -87,7 +88,7 @@
     loadMuridData();
     loadGuruData();
     loadKehadiranList();
-    // Lazy loading: laporan hanya dimuat turun apabila tab Laporan atau Statistik Perjumpaan dibuka
+    loadLaporanData();
     loadPajskData();
   }
 
@@ -466,7 +467,6 @@
     if (viewName === 'statistik') {
       renderStatistikCharts();
     } else if (viewName === 'statistik-perjumpaan') {
-      if (globalLaporanList.length === 0) loadLaporanData();
       renderStatPerjKehadiranTable();
       renderStatPerjLaporanTable();
     } else if (viewName === 'pencapaian') {
@@ -481,8 +481,7 @@
     } else if (viewName === 'pelaporan-unit') {
       if (typeof initPelaporanMuridView === 'function') initPelaporanMuridView();
     } else if (viewName === 'laporan') {
-      if (globalLaporanList.length === 0) loadLaporanData();
-      else renderLaporanTable();
+      renderLaporanTable();
     }
   }
 
@@ -594,9 +593,13 @@
       if (mLogoIcon) mLogoIcon.classList.remove('hidden');
     }
 
-    // Pastikan latar belakang tersuai dibuang
-    document.body.style.backgroundImage = '';
-    document.body.classList.remove('has-custom-bg');
+    if (appSettings.bg_base64) {
+      document.body.style.backgroundImage = `url('${appSettings.bg_base64}')`;
+      document.body.classList.add('has-custom-bg');
+    } else {
+      document.body.style.backgroundImage = '';
+      document.body.classList.remove('has-custom-bg');
+    }
 
     // Isi borang tetapan jika ada
     const setNama = document.getElementById('set_nama_sekolah');
@@ -604,6 +607,7 @@
     const setId = document.getElementById('set_admin_id');
     const setPass = document.getElementById('set_admin_pass');
     const prevLogo = document.getElementById('previewLogoImg');
+    const prevBg = document.getElementById('previewBgImg');
 
     if (setNama) setNama.value = nama;
     if (setMasa) setMasa.value = defaultMasa;
@@ -615,6 +619,14 @@
         prevLogo.classList.remove('hidden');
       } else {
         prevLogo.classList.add('hidden');
+      }
+    }
+    if (prevBg) {
+      if (appSettings.bg_base64) {
+        prevBg.src = appSettings.bg_base64;
+        prevBg.classList.remove('hidden');
+      } else {
+        prevBg.classList.add('hidden');
       }
     }
   }
@@ -675,9 +687,13 @@
 
   function handleSettingImage(e, type) {
     const file = e.target.files[0];
-    if (!file || type !== 'logo') return;
-    compressImageFile(file, 200, 0.7, function(base64) {
-      appSettings.logo_base64 = base64;
+    if (!file) return;
+    compressImageFile(file, type === 'logo' ? 300 : 1280, 0.8, function(base64) {
+      if (type === 'logo') {
+        appSettings.logo_base64 = base64;
+      } else {
+        appSettings.bg_base64 = base64;
+      }
       applyAppSettingsToUI();
     });
   }
@@ -686,6 +702,10 @@
     if (type === 'logo') {
       appSettings.logo_base64 = '';
       const inp = document.getElementById('set_logo_input');
+      if (inp) inp.value = '';
+    } else {
+      appSettings.bg_base64 = '';
+      const inp = document.getElementById('set_bg_input');
       if (inp) inp.value = '';
     }
     applyAppSettingsToUI();
@@ -697,7 +717,7 @@
       nama_sekolah: document.getElementById('set_nama_sekolah').value.trim(),
       masa_perjumpaan: document.getElementById('set_masa_perjumpaan').value.trim() || '2:00 - 4:00 Petang',
       logo_base64: appSettings.logo_base64 || '',
-      bg_base64: '',
+      bg_base64: appSettings.bg_base64 || '',
       admin_id: document.getElementById('set_admin_id').value.trim(),
       admin_pass: document.getElementById('set_admin_pass').value.trim()
     };
