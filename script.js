@@ -43,6 +43,18 @@
     initDropdownOptions();
     loadAppSettings();
     loadAllInitialData();
+
+    // Aktifkan penyegerakan masa nyata (Realtime Sync) — hanya muat rekod baharu ke cache
+    if (typeof window.startRealtimeSync === 'function') {
+      window.startRealtimeSync(function(collectionName) {
+        if (collectionName === 'murid') loadMuridData();
+        else if (collectionName === 'guru') loadGuruData();
+        else if (collectionName === 'unit_koku') loadUnitData();
+        else if (collectionName === 'kehadiran') loadKehadiranList();
+        else if (collectionName === 'penglibatan_pencapaian') loadPajskData();
+        else if (collectionName === 'carta_organisasi' && typeof loadCartaOrganisasiData === 'function') loadCartaOrganisasiData();
+      });
+    }
   });
 
   function initDropdownOptions() {
