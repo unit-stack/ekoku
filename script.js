@@ -1,5 +1,4 @@
-
-  // ==================== STATE GLOBAL (script)====================
+// ==================== STATE GLOBAL (script)====================
   let globalUnitList = [];
   let globalMuridList = [];
   let globalGuruList = [];
@@ -18,7 +17,6 @@
     nama_sekolah: 'Sistem Kokurikulum Sekolah',
     masa_perjumpaan: '2:00 - 4:00 Petang',
     logo_base64: '',
-    bg_base64: '',
     admin_id: 'admin',
     admin_pass: 'admin123'
   };
@@ -44,6 +42,20 @@
     initDropdownOptions();
     loadAppSettings();
     loadAllInitialData();
+
+    // Aktifkan Realtime Sync supaya perubahan dari peranti lain terus dikemaskini ke cache & paparan
+    if (typeof window.startRealtimeSync === 'function') {
+      window.startRealtimeSync(function(collectionName) {
+        if (collectionName === 'murid') loadMuridData();
+        else if (collectionName === 'guru') loadGuruData();
+        else if (collectionName === 'kehadiran') loadKehadiranList();
+        else if (collectionName === 'laporan') loadLaporanData();
+        else if (collectionName === 'penglibatan_pencapaian') loadPajskData();
+        else if (collectionName === 'carta_organisasi' && typeof loadCartaOrganisasiData === 'function') {
+          loadCartaOrganisasiData();
+        }
+      });
+    }
   });
 
   function initDropdownOptions() {
@@ -75,7 +87,7 @@
     loadMuridData();
     loadGuruData();
     loadKehadiranList();
-    loadLaporanData();
+    // Lazy loading: laporan hanya dimuat turun apabila tab Laporan atau Statistik Perjumpaan dibuka
     loadPajskData();
   }
 
@@ -454,6 +466,7 @@
     if (viewName === 'statistik') {
       renderStatistikCharts();
     } else if (viewName === 'statistik-perjumpaan') {
+      if (globalLaporanList.length === 0) loadLaporanData();
       renderStatPerjKehadiranTable();
       renderStatPerjLaporanTable();
     } else if (viewName === 'pencapaian') {
@@ -468,7 +481,8 @@
     } else if (viewName === 'pelaporan-unit') {
       if (typeof initPelaporanMuridView === 'function') initPelaporanMuridView();
     } else if (viewName === 'laporan') {
-      renderLaporanTable();
+      if (globalLaporanList.length === 0) loadLaporanData();
+      else renderLaporanTable();
     }
   }
 
@@ -580,13 +594,9 @@
       if (mLogoIcon) mLogoIcon.classList.remove('hidden');
     }
 
-    if (appSettings.bg_base64) {
-      document.body.style.backgroundImage = `url('${appSettings.bg_base64}')`;
-      document.body.classList.add('has-custom-bg');
-    } else {
-      document.body.style.backgroundImage = '';
-      document.body.classList.remove('has-custom-bg');
-    }
+    // Pastikan latar belakang tersuai dibuang
+    document.body.style.backgroundImage = '';
+    document.body.classList.remove('has-custom-bg');
 
     // Isi borang tetapan jika ada
     const setNama = document.getElementById('set_nama_sekolah');
@@ -594,7 +604,6 @@
     const setId = document.getElementById('set_admin_id');
     const setPass = document.getElementById('set_admin_pass');
     const prevLogo = document.getElementById('previewLogoImg');
-    const prevBg = document.getElementById('previewBgImg');
 
     if (setNama) setNama.value = nama;
     if (setMasa) setMasa.value = defaultMasa;
@@ -606,14 +615,6 @@
         prevLogo.classList.remove('hidden');
       } else {
         prevLogo.classList.add('hidden');
-      }
-    }
-    if (prevBg) {
-      if (appSettings.bg_base64) {
-        prevBg.src = appSettings.bg_base64;
-        prevBg.classList.remove('hidden');
-      } else {
-        prevBg.classList.add('hidden');
       }
     }
   }
@@ -674,13 +675,9 @@
 
   function handleSettingImage(e, type) {
     const file = e.target.files[0];
-    if (!file) return;
-    compressImageFile(file, type === 'logo' ? 300 : 1280, 0.8, function(base64) {
-      if (type === 'logo') {
-        appSettings.logo_base64 = base64;
-      } else {
-        appSettings.bg_base64 = base64;
-      }
+    if (!file || type !== 'logo') return;
+    compressImageFile(file, 200, 0.7, function(base64) {
+      appSettings.logo_base64 = base64;
       applyAppSettingsToUI();
     });
   }
@@ -689,10 +686,6 @@
     if (type === 'logo') {
       appSettings.logo_base64 = '';
       const inp = document.getElementById('set_logo_input');
-      if (inp) inp.value = '';
-    } else {
-      appSettings.bg_base64 = '';
-      const inp = document.getElementById('set_bg_input');
       if (inp) inp.value = '';
     }
     applyAppSettingsToUI();
@@ -704,7 +697,7 @@
       nama_sekolah: document.getElementById('set_nama_sekolah').value.trim(),
       masa_perjumpaan: document.getElementById('set_masa_perjumpaan').value.trim() || '2:00 - 4:00 Petang',
       logo_base64: appSettings.logo_base64 || '',
-      bg_base64: appSettings.bg_base64 || '',
+      bg_base64: '',
       admin_id: document.getElementById('set_admin_id').value.trim(),
       admin_pass: document.getElementById('set_admin_pass').value.trim()
     };
