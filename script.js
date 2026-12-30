@@ -76,14 +76,16 @@
     loadKehadiranList();
     loadLaporanData();
     loadPajskData();
+  }
 
-    // Aktifkan Realtime Sync untuk kehadiran supaya laptop & peranti lain sentiasa selaras
-    if (typeof window.startKehadiranRealtimeSync === 'function') {
-      window.startKehadiranRealtimeSync(function(updatedList) {
-        globalKehadiranList = updatedList || [];
-        if (typeof renderKehadiranHistoryTable === 'function') renderKehadiranHistoryTable();
-        if (typeof renderStatPerjKehadiranTable === 'function') renderStatPerjKehadiranTable();
-      });
+  // ==================== UTILITI UI (LOADING, TOAST, ESCAPE, PAGINATION) ====================
+  function showLoading(msg) {
+    const overlay = document.getElementById('loadingOverlay');
+    const textEl = document.getElementById('loadingText');
+    if (textEl) textEl.textContent = msg || 'Memproses data...';
+    if (overlay) {
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
     }
   }
 
