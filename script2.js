@@ -1,5 +1,4 @@
-
-  // ==================== MODUL: KEHADIRAN MINGGUAN (script2)====================
+// ==================== MODUL: KEHADIRAN MINGGUAN (script2)====================
   function updateAttUnitDropdown() {
     const kat = document.getElementById('att_kategori').value;
     const sel = document.getElementById('att_unit');
@@ -684,7 +683,7 @@
     preview.innerHTML = '';
 
     files.forEach((file, idx) => {
-      compressImageFile(file, 800, 0.75, function(base64) {
+      compressImageFile(file, 600, 0.65, function(base64) {
         laporanImagesBase64.push(base64);
         const div = document.createElement('div');
         div.className = 'relative rounded-xl overflow-hidden border border-slate-200 aspect-video bg-slate-100';
@@ -920,7 +919,7 @@
     if (preview) preview.innerHTML = '';
 
     files.forEach((file, idx) => {
-      compressImageFile(file, 800, 0.75, function(base64) {
+      compressImageFile(file, 600, 0.65, function(base64) {
         editLaporanImagesBase64.push(base64);
         renderEditLaporanImagePreview();
       });
