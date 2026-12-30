@@ -73,128 +73,29 @@ function generateUuid() {
   return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
 }
 
-// ==================== SISTEM CACHE TEMPATAN (JIMAT READ LIMIT FIRESTORE) ====================
-const CACHE_PREFIX = 'koku_fs_cache_';
-const CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 jam (boleh diubah mengikut keperluan)
-const memoryCache = new Map();
-
-const CacheManager = {
-  get(key) {
-    const now = Date.now();
-    // 1. Semak cache dalam memori (paling pantas)
-    if (memoryCache.has(key)) {
-      const entry = memoryCache.get(key);
-      if (now - entry.ts < CACHE_TTL_MS) return entry.data;
-      memoryCache.delete(key);
-    }
-    // 2. Semak localStorage pelayar
-    try {
-      const raw = localStorage.getItem(CACHE_PREFIX + key);
-      if (!raw) return null;
-      const entry = JSON.parse(raw);
-      if (now - entry.ts < CACHE_TTL_MS) {
-        memoryCache.set(key, entry);
-        return entry.data;
-      }
-      localStorage.removeItem(CACHE_PREFIX + key);
-    } catch (e) {
-      console.warn('Gagal membaca cache tempatan:', e);
-    }
-    return null;
-  },
-
-  set(key, data) {
-    const entry = { ts: Date.now(), data };
-    memoryCache.set(key, entry);
-    try {
-      localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(entry));
-    } catch (e) {
-      console.warn('Storan localStorage penuh atau disekat, guna memori sahaja:', e);
-    }
-  },
-
-  invalidate(key) {
-    memoryCache.delete(key);
-    try {
-      localStorage.removeItem(CACHE_PREFIX + key);
-    } catch (e) {
-      console.warn('Gagal memadam cache:', e);
-    }
-  },
-
-  clearAll() {
-    memoryCache.clear();
-    try {
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(CACHE_PREFIX)) keysToRemove.push(k);
-      }
-      keysToRemove.forEach(k => localStorage.removeItem(k));
-    } catch (e) {
-      console.warn('Gagal mengosongkan semua cache:', e);
-    }
-  },
-
-  upsert(key, doc, sortFn) {
-    const list = this.get(key);
-    if (!Array.isArray(list)) return;
-    const idx = list.findIndex(item => item.firebase_id === doc.firebase_id);
-    if (idx !== -1) list[idx] = { ...list[idx], ...doc };
-    else list.push(doc);
-    if (typeof sortFn === 'function') list.sort(sortFn);
-    this.set(key, list);
-  },
-
-  upsertBulk(key, docs, sortFn) {
-    const list = this.get(key);
-    if (!Array.isArray(list)) return;
-    docs.forEach(doc => {
-      const idx = list.findIndex(item => item.firebase_id === doc.firebase_id);
-      if (idx !== -1) list[idx] = { ...list[idx], ...doc };
-      else list.push(doc);
-    });
-    if (typeof sortFn === 'function') list.sort(sortFn);
-    this.set(key, list);
-  },
-
-  remove(key, docId) {
-    const list = this.get(key);
-    if (!Array.isArray(list)) return;
-    const filtered = list.filter(item => item.firebase_id !== docId);
-    this.set(key, filtered);
-  }
-};
-
-const SORT_BY_TARIKH_DESC = (a, b) => {
-  if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
-  return (b.timestamp || '').localeCompare(a.timestamp || '');
-};
-const SORT_MURID = (a, b) => (a.tahun > b.tahun) ? 1 : ((b.tahun > a.tahun) ? -1 : 0);
-const SORT_GURU = (a, b) => (a.nama || '').toUpperCase().localeCompare((b.nama || '').toUpperCase());
-const SORT_CARTA = (a, b) => (a.unit || '').localeCompare((b.unit || ''), 'ms', { sensitivity: 'base' });
-
-// ==================== API FIRESTORE (DENGAN CACHE TEMPATAN) ====================
+// ==================== API FIRESTORE (VERSI BROWSER) ====================
 const FirestoreAPI = {
-  clearCache() {
-    CacheManager.clearAll();
-    return { status: 'success', message: 'Cache tempatan berjaya dikosongkan.' };
+  async deleteDoc(collectionName, docId) {
+    if (!docId) return { status: 'error', message: 'ID dokumen tidak sah.' };
+    const url = `${FIRESTORE_CONFIG.baseUrl}${collectionName}/${docId}?key=${FIRESTORE_CONFIG.apiKey}`;
+    const res = await fetch(url, { method: 'DELETE' });
+    if (res.ok) return { status: 'success', message: 'Rekod berjaya dipadam!' };
+    return { status: 'error', message: 'Gagal memadam rekod: ' + (await res.text()) };
   },
 
   async deleteAllInCollection(collectionName) {
     let totalDeleted = 0;
+    const maxDeleteLimit = collectionName === 'murid' ? 2000 : 10000;
     let hasMore = true;
 
-    while (hasMore) {
-      const url = `${FIRESTORE_CONFIG.baseUrl}${collectionName}?pageSize=300&key=${FIRESTORE_CONFIG.apiKey}`;
-      const res = await fetch(url);
-      if (!res.ok) break;
-      const data = await res.json();
-      const docs = data.documents || [];
-      if (docs.length === 0) {
-        hasMore = false;
-        break;
-      }
+    while (hasMore && totalDeleted < maxDeleteLimit) {
+      const batchSize = Math.min(400, maxDeleteLimit - totalDeleted);
+      const listUrl = `${FIRESTORE_CONFIG.baseUrl}${collectionName}?pageSize=${batchSize}&key=${FIRESTORE_CONFIG.apiKey}`;
+      const listRes = await fetch(listUrl);
+      if (!listRes.ok) throw new Error('Gagal membaca koleksi ' + collectionName);
+      const parsed = await listRes.json();
+      const docs = parsed.documents || [];
+      if (docs.length === 0) break;
 
       const writes = docs.map(doc => ({ delete: doc.name }));
       const commitUrl = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents:commit?key=${FIRESTORE_CONFIG.apiKey}`;
@@ -203,26 +104,11 @@ const FirestoreAPI = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ writes })
       });
-
-      if (!commitRes.ok) {
-        throw new Error('Gagal memadam dokumen pukal: ' + (await commitRes.text()));
-      }
+      if (!commitRes.ok) throw new Error('Gagal memadam kelompok ' + collectionName);
       totalDeleted += docs.length;
+      if (docs.length < batchSize) hasMore = false;
     }
-
-    CacheManager.invalidate(collectionName);
     return totalDeleted;
-  },
-
-  async deleteDoc(collectionName, docId) {
-    if (!docId) return { status: 'error', message: 'ID dokumen tidak sah.' };
-    const url = `${FIRESTORE_CONFIG.baseUrl}${collectionName}/${docId}?key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url, { method: 'DELETE' });
-    if (res.ok) {
-      CacheManager.remove(collectionName, docId);
-      return { status: 'success', message: 'Rekod berjaya dipadam!' };
-    }
-    return { status: 'error', message: 'Gagal memadam rekod: ' + (await res.text()) };
   },
 
   // --- UNIT KOKURIKULUM ---
@@ -234,25 +120,16 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('unit_koku', savedDoc);
-      return { status: 'success', message: 'Unit Kokurikulum berjaya didaftarkan!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Unit Kokurikulum berjaya didaftarkan!' };
     return { status: 'error', message: 'Ralat: ' + (await res.text()) };
   },
 
   async getUnitKokuList() {
-    const cached = CacheManager.get('unit_koku');
-    if (cached) return { status: 'success', data: cached };
-
     const url = `${FIRESTORE_CONFIG.baseUrl}unit_koku?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data unit.' };
     const data = await res.json();
-    const list = (data.documents || []).map(firestoreToJs);
-    CacheManager.set('unit_koku', list);
-    return { status: 'success', data: list };
+    return { status: 'success', data: (data.documents || []).map(firestoreToJs) };
   },
 
   deleteUnitKoku(id) { return this.deleteDoc('unit_koku', id); },
@@ -270,11 +147,7 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('murid', savedDoc, SORT_MURID);
-      return { status: 'success', message: 'Rekod murid berjaya didaftarkan!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Rekod murid berjaya didaftarkan!' };
     return { status: 'error', message: 'Ralat: ' + (await res.text()) };
   },
 
@@ -286,11 +159,7 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('murid', savedDoc, SORT_MURID);
-      return { status: 'success', message: 'Rekod murid berjaya dikemaskini!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Rekod murid berjaya dikemaskini!' };
     return { status: 'error', message: 'Ralat kemaskini: ' + (await res.text()) };
   },
 
@@ -299,18 +168,16 @@ const FirestoreAPI = {
     const items = dataArray.slice(0, 2000);
     const batchSize = 400;
     let totalSaved = 0;
-    const savedDocs = [];
 
     for (let i = 0; i < items.length; i += batchSize) {
       const chunk = items.slice(i, i + batchSize);
       const writes = chunk.map(item => {
         const uid = generateUuid();
-        const docData = { ...item, timestamp };
-        savedDocs.push({ ...docData, firebase_id: uid });
+        item.timestamp = timestamp;
         return {
           update: {
             name: `projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents/murid/${uid}`,
-            fields: jsToFirestore(docData).fields
+            fields: jsToFirestore(item).fields
           }
         };
       });
@@ -323,14 +190,10 @@ const FirestoreAPI = {
       if (!res.ok) return { status: 'error', message: 'Ralat Pukal: ' + (await res.text()) };
       totalSaved += chunk.length;
     }
-    CacheManager.upsertBulk('murid', savedDocs, SORT_MURID);
     return { status: 'success', message: `${totalSaved} rekod berjaya dimuat naik!` };
   },
 
   async getMuridList() {
-    const cached = CacheManager.get('murid');
-    if (cached) return { status: 'success', data: cached };
-
     let allDocs = [];
     let pageToken = '';
     let hasMore = true;
@@ -345,7 +208,6 @@ const FirestoreAPI = {
       else hasMore = false;
     }
     const list = allDocs.map(firestoreToJs).sort((a, b) => (a.tahun > b.tahun) ? 1 : ((b.tahun > a.tahun) ? -1 : 0));
-    CacheManager.set('murid', list);
     return { status: 'success', data: list };
   },
 
@@ -364,25 +226,19 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('guru', savedDoc, SORT_GURU);
-      return { status: 'success', message: 'Rekod guru berjaya didaftarkan!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Rekod guru berjaya didaftarkan!' };
     return { status: 'error', message: 'Ralat: ' + (await res.text()) };
   },
 
   async addGuruBulk(dataArray) {
     const timestamp = new Date().toISOString();
-    const savedDocs = [];
     const writes = dataArray.map(item => {
       const uid = generateUuid();
-      const docData = { ...item, timestamp };
-      savedDocs.push({ ...docData, firebase_id: uid });
+      item.timestamp = timestamp;
       return {
         update: {
           name: `projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents/guru/${uid}`,
-          fields: jsToFirestore(docData).fields
+          fields: jsToFirestore(item).fields
         }
       };
     });
@@ -392,17 +248,11 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ writes })
     });
-    if (res.ok) {
-      CacheManager.upsertBulk('guru', savedDocs, SORT_GURU);
-      return { status: 'success', message: `${dataArray.length} rekod guru dimuat naik!` };
-    }
+    if (res.ok) return { status: 'success', message: `${dataArray.length} rekod guru dimuat naik!` };
     return { status: 'error', message: 'Ralat: ' + (await res.text()) };
   },
 
   async getGuruList() {
-    const cached = CacheManager.get('guru');
-    if (cached) return { status: 'success', data: cached };
-
     const url = `${FIRESTORE_CONFIG.baseUrl}guru?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data guru.' };
@@ -410,7 +260,6 @@ const FirestoreAPI = {
     const list = (data.documents || []).map(firestoreToJs).sort((a, b) =>
       (a.nama || '').toUpperCase().localeCompare((b.nama || '').toUpperCase())
     );
-    CacheManager.set('guru', list);
     return { status: 'success', data: list };
   },
 
@@ -456,18 +305,11 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(payloadObj))
     });
-    if (patchRes.ok) {
-      const savedDoc = firestoreToJs(await patchRes.json());
-      CacheManager.upsert('kehadiran', savedDoc, SORT_BY_TARIKH_DESC);
-      return { status: 'success', message: 'Rekod kehadiran berjaya disimpan!' };
-    }
+    if (patchRes.ok) return { status: 'success', message: 'Rekod kehadiran berjaya disimpan!' };
     return { status: 'error', message: 'Ralat: ' + (await patchRes.text()) };
   },
 
   async getKehadiranList() {
-    const cached = CacheManager.get('kehadiran');
-    if (cached) return { status: 'success', data: cached };
-
     const url = `${FIRESTORE_CONFIG.baseUrl}kehadiran?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai kehadiran.' };
@@ -476,7 +318,6 @@ const FirestoreAPI = {
       if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
       return (b.timestamp || '').localeCompare(a.timestamp || '');
     });
-    CacheManager.set('kehadiran', list);
     return { status: 'success', data: list };
   },
 
@@ -487,10 +328,10 @@ const FirestoreAPI = {
   },
 
   async findKehadiranForUnitPerjumpaan(unit, perjumpaan, tarikh) {
-    // Guna cache getKehadiranList() supaya tidak perlu read server berulang kali
-    const listRes = await this.getKehadiranList();
-    if (listRes.status !== 'success') throw new Error('Gagal menyemak rekod kehadiran.');
-    const items = listRes.data || [];
+    const url = `${FIRESTORE_CONFIG.baseUrl}kehadiran?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Gagal menyemak rekod kehadiran.');
+    const docs = (await res.json()).documents || [];
     const targetP = String(perjumpaan || '').trim();
     const mergedRekod = {};
     let latestTarikh = '';
@@ -498,7 +339,8 @@ const FirestoreAPI = {
     let fallbackMatch = null;
     const filledYears = [];
 
-    for (const item of items) {
+    for (const doc of docs) {
+      const item = firestoreToJs(doc);
       const rekod = item.rekod || {};
       const keys = Object.keys(rekod);
       if (keys.length === 0) continue;
@@ -519,12 +361,15 @@ const FirestoreAPI = {
   },
 
   async hasExistingLaporan(unit, perjumpaan) {
-    // Guna cache getLaporanList() supaya tidak perlu read server berulang kali
-    const listRes = await this.getLaporanList();
-    if (listRes.status !== 'success') throw new Error('Gagal menyemak rekod laporan.');
-    const items = listRes.data || [];
+    const url = `${FIRESTORE_CONFIG.baseUrl}laporan?pageSize=500&key=${FIRESTORE_CONFIG.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Gagal menyemak rekod laporan.');
+    const docs = (await res.json()).documents || [];
     const targetP = String(perjumpaan || '').trim();
-    return items.some(item => item.unit === unit && String(item.perjumpaan || '').trim() === targetP);
+    return docs.some(d => {
+      const item = firestoreToJs(d);
+      return item.unit === unit && String(item.perjumpaan || '').trim() === targetP;
+    });
   },
 
   async checkLaporanEligibility(unit, perjumpaan, tarikh) {
@@ -558,18 +403,11 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('laporan', savedDoc, SORT_BY_TARIKH_DESC);
-      return { status: 'success', message: 'Laporan perjumpaan berjaya disimpan!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Laporan perjumpaan berjaya disimpan!' };
     return { status: 'error', message: 'Ralat Firestore: ' + (await res.text()) };
   },
 
   async getLaporanList() {
-    const cached = CacheManager.get('laporan');
-    if (cached) return { status: 'success', data: cached };
-
     const url = `${FIRESTORE_CONFIG.baseUrl}laporan?pageSize=500&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai laporan.' };
@@ -578,7 +416,6 @@ const FirestoreAPI = {
       if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
       return (b.timestamp || '').localeCompare(a.timestamp || '');
     });
-    CacheManager.set('laporan', list);
     return { status: 'success', data: list };
   },
 
@@ -590,11 +427,7 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('laporan', savedDoc, SORT_BY_TARIKH_DESC);
-      return { status: 'success', message: 'Laporan perjumpaan berjaya dikemaskini!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Laporan perjumpaan berjaya dikemaskini!' };
     return { status: 'error', message: 'Ralat kemaskini laporan.' };
   },
 
@@ -610,15 +443,13 @@ const FirestoreAPI = {
       return { status: 'error', message: 'Tiada rekod murid untuk disimpan.' };
     }
     const timestamp = new Date().toISOString();
-    const savedDocs = [];
     const writes = dataArray.map(item => {
       const uid = generateUuid();
-      const docData = { ...item, timestamp };
-      savedDocs.push({ ...docData, firebase_id: uid });
+      item.timestamp = timestamp;
       return {
         update: {
           name: `projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents/penglibatan_pencapaian/${uid}`,
-          fields: jsToFirestore(docData).fields
+          fields: jsToFirestore(item).fields
         }
       };
     });
@@ -628,39 +459,11 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ writes })
     });
-    if (res.ok) {
-      CacheManager.upsertBulk('penglibatan_pencapaian', savedDocs, SORT_BY_TARIKH_DESC);
-      return { status: 'success', message: `${dataArray.length} rekod pelibatan & pencapaian berjaya disimpan!` };
-    }
+    if (res.ok) return { status: 'success', message: `${dataArray.length} rekod penglibatan & pencapaian berjaya disimpan!` };
     return { status: 'error', message: 'Ralat Pukal Firestore.' };
   },
 
   async getPenglibatanPencapaianList() {
-    const cached = CacheManager.get('penglibatan_pencapaian');
-    if (cached) return { status: 'success', data: cached };
-
-    const url = `${FIRESTORE_CONFIG.baseUrl}penglibatan_pencapaian?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url);
-    if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod pelibatan & pencapaian.' };
-    const data = await res.json();
-    const list = (data.documents || []).map(firestoreToJs).sort((a, b) => {
-      if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
-      return (b.timestamp || '').localeCompare(a.timestamp || '');
-    });
-    CacheManager.set('penglibatan_pencapaian', list);
-    return { status: 'success', data: list };
-  },
-
-  deletePenglibatanPencapaian(id) { return this.deleteDoc('penglibatan_pencapaian', id); },
-  async deleteAllPenglibatanPencapaian() {
-    const count = await this.deleteAllInCollection('penglibatan_pencapaian');
-    return { status: 'success', message: `${count} rekod pelibatan & pencapaian berjaya dipadam sepenuhnya.` };
-  },
-
-  async getPenglibatanPencapaianList() {
-    const cached = CacheManager.get('penglibatan_pencapaian');
-    if (cached) return { status: 'success', data: cached };
-
     const url = `${FIRESTORE_CONFIG.baseUrl}penglibatan_pencapaian?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod penglibatan & pencapaian.' };
@@ -669,7 +472,6 @@ const FirestoreAPI = {
       if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
       return (b.timestamp || '').localeCompare(a.timestamp || '');
     });
-    CacheManager.set('penglibatan_pencapaian', list);
     return { status: 'success', data: list };
   },
 
@@ -687,9 +489,6 @@ const FirestoreAPI = {
 
   // --- TETAPAN ---
   async getAppSettings() {
-    const cached = CacheManager.get('tetapan');
-    if (cached) return { status: 'success', data: cached };
-
     const defaultSettings = {
       nama_sekolah: 'Sistem Kokurikulum Sekolah',
       masa_perjumpaan: '2:00 - 4:00 Petang',
@@ -702,11 +501,9 @@ const FirestoreAPI = {
     const res = await fetch(url);
     if (res.ok) {
       const data = firestoreToJs(await res.json());
-      const merged = { ...defaultSettings, ...data };
-      CacheManager.set('tetapan', merged);
       return {
         status: 'success',
-        data: merged
+        data: { ...defaultSettings, ...data }
       };
     }
     return { status: 'success', data: defaultSettings };
@@ -720,12 +517,7 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(payloadObj))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      const current = CacheManager.get('tetapan') || {};
-      CacheManager.set('tetapan', { ...current, ...savedDoc });
-      return { status: 'success', message: 'Tetapan aplikasi berjaya disimpan!' };
-    }
+    if (res.ok) return { status: 'success', message: 'Tetapan aplikasi berjaya disimpan!' };
     return { status: 'error', message: 'Ralat Firestore.' };
   },
 
@@ -742,18 +534,11 @@ const FirestoreAPI = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(jsToFirestore(data))
     });
-    if (res.ok) {
-      const savedDoc = firestoreToJs(await res.json());
-      CacheManager.upsert('carta_organisasi', savedDoc, SORT_CARTA);
-      return { status: 'success', message: `Carta Organisasi bagi ${data.unit} berjaya disimpan!` };
-    }
+    if (res.ok) return { status: 'success', message: `Carta Organisasi bagi ${data.unit} berjaya disimpan!` };
     return { status: 'error', message: 'Ralat Firestore.' };
   },
 
   async getCartaOrganisasiList() {
-    const cached = CacheManager.get('carta_organisasi');
-    if (cached) return { status: 'success', data: cached };
-
     const url = `${FIRESTORE_CONFIG.baseUrl}carta_organisasi?pageSize=500&key=${FIRESTORE_CONFIG.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai carta organisasi.' };
@@ -761,7 +546,6 @@ const FirestoreAPI = {
     const list = (data.documents || []).map(firestoreToJs).sort((a, b) =>
       (a.unit || '').localeCompare((b.unit || ''), 'ms', { sensitivity: 'base' })
     );
-    CacheManager.set('carta_organisasi', list);
     return { status: 'success', data: list };
   },
 
