@@ -43,20 +43,6 @@
     initDropdownOptions();
     loadAppSettings();
     loadAllInitialData();
-
-    // Aktifkan Realtime Sync supaya perubahan dari peranti lain terus dikemaskini ke cache & paparan
-    if (typeof window.startRealtimeSync === 'function') {
-      window.startRealtimeSync(function(collectionName) {
-        if (collectionName === 'murid') loadMuridData();
-        else if (collectionName === 'guru') loadGuruData();
-        else if (collectionName === 'kehadiran') loadKehadiranList();
-        else if (collectionName === 'laporan') loadLaporanData();
-        else if (collectionName === 'penglibatan_pencapaian') loadPajskData();
-        else if (collectionName === 'carta_organisasi' && typeof loadCartaOrganisasiData === 'function') {
-          loadCartaOrganisasiData();
-        }
-      });
-    }
   });
 
   function initDropdownOptions() {
