@@ -1,4 +1,11 @@
 /**
+ * firebase-api.js
+ * Mengendalikan sambungan ke Firebase (Auth & Firestore)
+ * Pastikan anda menggantikan nilai firebaseConfig dengan projek Firebase anda sendiri.
+ */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import {/**
  * =========================================================================
  * ADAPTER FIREBASE REALTIME DATABASE (REST API) UNTUK GITHUB PAGES
  * Menggantikan Firestore & `google.script.run` secara automatik.
@@ -351,10 +358,16 @@ const FirestoreAPI = {
     const docId = safePerjId ? `P${safePerjId}_${safeUnitId}${safeTahunId ? '_' + safeTahunId : ''}` : `${data.tarikh}_${safeUnitId}`;
 
     let currentRekod = {};
-    const getRes = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran/${encodeURIComponent(docId)}.json`);
-    if (getRes.ok) {
-      const existingJson = await getRes.json();
-      currentRekod = (existingJson && existingJson.rekod) || {};
+    const cachedList = CacheManager.get('kehadiran');
+    const existingCached = Array.isArray(cachedList) ? cachedList.find(item => item.firebase_id === docId) : null;
+    if (existingCached && existingCached.rekod) {
+      currentRekod = { ...existingCached.rekod };
+    } else {
+      const getRes = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran/${encodeURIComponent(docId)}.json`);
+      if (getRes.ok) {
+        const existingJson = await getRes.json();
+        currentRekod = (existingJson && existingJson.rekod) || {};
+      }
     }
     for (const k in data.rekod) currentRekod[k] = data.rekod[k];
 
@@ -677,3 +690,135 @@ Object.defineProperty(window.google.script, 'run', {
     return createScriptRunner();
   }
 });
+
+// ==================== REALTIME SYNC (SERVER-SENT EVENTS / SSE) ====================
+// Hanya memuat turun rekod yang ditambah/diubah/dipadam sahaja ke dalam cache tempatan
+// Koleksi 'laporan' dikeluarkan daripada SSE untuk menjimatkan bandwidth (gambar Base64)
+const REALTIME_COLLECTIONS = [
+  { name: 'murid', sortFn: SORT_MURID },
+  { name: 'guru', sortFn: SORT_GURU },
+  { name: 'kehadiran', sortFn: SORT_BY_TARIKH_DESC },
+  { name: 'penglibatan_pencapaian', sortFn: SORT_BY_TARIKH_DESC },
+  { name: 'carta_organisasi', sortFn: SORT_CARTA }
+];
+
+const realtimeSources = {};
+
+function startRealtimeSync(onDataChanged) {
+  if (typeof EventSource === 'undefined') {
+    console.warn('Pelayar ini tidak menyokong EventSource untuk Realtime Sync.');
+    return;
+  }
+
+  REALTIME_COLLECTIONS.forEach(({ name, sortFn }) => {
+    if (realtimeSources[name]) return; // Elak sambungan berganda
+
+    const url = `${RTDB_CONFIG.baseUrl}${name}.json`;
+    const es = new EventSource(url);
+    let isInitialSnapshot = true;
+
+    const handleEvent = (e) => {
+      if (!e || !e.data || e.data === 'null') return;
+      try {
+        const payload = JSON.parse(e.data);
+        const path = payload.path || '/';
+        const data = payload.data;
+
+        // Abaikan muat turun penuh kali pertama jika cache sudah wujud
+        if (isInitialSnapshot && path === '/') {
+          isInitialSnapshot = false;
+          if (!CacheManager.get(name) && data && typeof data === 'object') {
+            const list = rtdbObjToArray(data);
+            if (typeof sortFn === 'function') list.sort(sortFn);
+            CacheManager.set(name, list);
+            if (typeof onDataChanged === 'function') onDataChanged(name);
+          }
+          return;
+        }
+        isInitialSnapshot = false;
+
+        // Jika ada perubahan pada SATU rekod sahaja (path seperti '/-Nxyz123')
+        const parts = path.split('/').filter(Boolean);
+        if (parts.length === 1) {
+          const docId = parts[0];
+          if (data === null) {
+            // Rekod dipadam di peranti lain
+            CacheManager.remove(name, docId);
+          } else if (typeof data === 'object') {
+            // Rekod baharu ditambah atau dikemaskini di peranti lain
+            CacheManager.upsert(name, { ...data, firebase_id: docId }, sortFn);
+          }
+          if (typeof onDataChanged === 'function') onDataChanged(name);
+        } else if (parts.length > 1) {
+          // Perubahan sebahagian medan dalam satu rekod -> segerakkan 1 rekod itu sahaja
+          const docId = parts[0];
+          FirestoreAPI.syncDoc(name, docId, sortFn).then(() => {
+            if (typeof onDataChanged === 'function') onDataChanged(name);
+          });
+        }
+      } catch (err) {
+        console.warn(`Ralat memproses kemaskini realtime (${name}):`, err);
+      }
+    };
+
+    es.addEventListener('put', handleEvent);
+    es.addEventListener('patch', handleEvent);
+    es.onerror = () => {
+      // EventSource akan cuba menyambung semula secara automatik
+    };
+
+    realtimeSources[name] = es;
+  });
+}
+
+window.startRealtimeSync = startRealtimeSync;
+    return onSnapshot(colRef, (snapshot) => {
+        const items = [];
+        snapshot.forEach((docSnap) => {
+            items.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        callback(items);
+    }, (error) => {
+        console.error(`Ralat membaca koleksi ${collectionName}:`, error);
+    });
+}
+
+/**
+ * Menambah rekod baharu
+ */
+export async function addRecord(collectionName, data) {
+    if (!db || !currentUser) {
+        return { id: 'local_' + Date.now(), ...data };
+    }
+    const colRef = getPublicCollection(collectionName);
+    const docRef = await addDoc(colRef, {
+        ...data,
+        createdAt: new Date().toISOString()
+    });
+    return { id: docRef.id, ...data };
+}
+
+/**
+ * Mengemaskini rekod sedia ada
+ */
+export async function updateRecord(collectionName, id, data) {
+    if (!db || !currentUser || id.startsWith('local_')) return true;
+    const docRef = doc(db, 'artifacts', appId, 'public', 'data', collectionName, id);
+    await updateDoc(docRef, {
+        ...data,
+        updatedAt: new Date().toISOString()
+    });
+    return true;
+}
+
+/**
+ * Memadam rekod
+ */
+export async function deleteRecord(collectionName, id) {
+    if (!db || !currentUser || id.startsWith('local_')) return true;
+    const docRef = doc(db, 'artifacts', appId, 'public', 'data', collectionName, id);
+    await deleteDoc(docRef);
+    return true;
+}
+
+export { currentUser };
