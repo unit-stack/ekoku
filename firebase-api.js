@@ -173,8 +173,47 @@ const SORT_BY_TARIKH_DESC = (a, b) => {
 const SORT_MURID = (a, b) => (a.tahun > b.tahun) ? 1 : ((b.tahun > a.tahun) ? -1 : 0);
 const SORT_GURU = (a, b) => (a.nama || '').toUpperCase().localeCompare((b.nama || '').toUpperCase());
 const SORT_CARTA = (a, b) => (a.unit || '').localeCompare((b.unit || ''), 'ms', { sensitivity: 'base' });
+
+// ==================== API FIRESTORE (DENGAN CACHE TEMPATAN) ====================
+const FirestoreAPI = {
+  clearCache() {
+    CacheManager.clearAll();
+    return { status: 'success', message: 'Cache tempatan berjaya dikosongkan.' };
+  },
+
+  async deleteAllInCollection(collectionName) {
+    let totalDeleted = 0;
+    let hasMore = true;
+
+    while (hasMore) {
+      const url = `${FIRESTORE_CONFIG.baseUrl}${collectionName}?pageSize=300&key=${FIRESTORE_CONFIG.apiKey}`;
+      const res = await fetch(url);
+      if (!res.ok) break;
+      const data = await res.json();
+      const docs = data.documents || [];
+      if (docs.length === 0) {
+        hasMore = false;
+        break;
+      }
+
+      const writes = docs.map(doc => ({ delete: doc.name }));
+      const commitUrl = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents:commit?key=${FIRESTORE_CONFIG.apiKey}`;
       const commitRes = await fetch(commitUrl, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ writes })
+      });
+
+      if (!commitRes.ok) {
+        throw new Error('Gagal memadam dokumen pukal: ' + (await commitRes.text()));
+      }
+      totalDeleted += docs.length;
+    }
+
+    CacheManager.invalidate(collectionName);
+    return totalDeleted;
+  },
+
   async deleteDoc(collectionName, docId) {
     if (!docId) return { status: 'error', message: 'ID dokumen tidak sah.' };
     const url = `${FIRESTORE_CONFIG.baseUrl}${collectionName}/${docId}?key=${FIRESTORE_CONFIG.apiKey}`;
@@ -375,58 +414,6 @@ const SORT_CARTA = (a, b) => (a.unit || '').localeCompare((b.unit || ''), 'ms', 
     return { status: 'success', data: list };
   },
 
-  deleteMurid(id) { return this.deleteDoc('murid', id); },
-  async deleteAllMurid() {
-    const count = await this.deleteAllInCollection('murid');
-    return { status: 'success', message: `${count} rekod murid berjaya dipadam sepenuhnya.` };
-  },
-
-  // --- GURU ---
-  async addGuru(data) {
-    data.timestamp = new Date().toISOString();
-    const url = `${FIRESTORE_CONFIG.baseUrl}guru?key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(jsToFirestore(data))
-    });
-    if (res.ok) return { status: 'success', message: 'Rekod guru berjaya didaftarkan!' };
-    return { status: 'error', message: 'Ralat: ' + (await res.text()) };
-  },
-
-  async addGuruBulk(dataArray) {
-    const timestamp = new Date().toISOString();
-    const writes = dataArray.map(item => {
-      const uid = generateUuid();
-      item.timestamp = timestamp;
-      return {
-        update: {
-          name: `projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents/guru/${uid}`,
-          fields: jsToFirestore(item).fields
-        }
-      };
-    });
-    const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_CONFIG.projectId}/databases/(default)/documents:commit?key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ writes })
-    });
-    if (res.ok) return { status: 'success', message: `${dataArray.length} rekod guru dimuat naik!` };
-    return { status: 'error', message: 'Ralat: ' + (await res.text()) };
-  },
-
-  async getGuruList() {
-    const url = `${FIRESTORE_CONFIG.baseUrl}guru?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url);
-    if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data guru.' };
-    const data = await res.json();
-    const list = (data.documents || []).map(firestoreToJs).sort((a, b) =>
-      (a.nama || '').toUpperCase().localeCompare((b.nama || '').toUpperCase())
-    );
-    return { status: 'success', data: list };
-  },
-
   deleteGuru(id) { return this.deleteDoc('guru', id); },
   async deleteAllGuru() {
     const count = await this.deleteAllInCollection('guru');
@@ -538,69 +525,6 @@ const SORT_CARTA = (a, b) => (a.unit || '').localeCompare((b.unit || ''), 'ms', 
     const items = listRes.data || [];
     const targetP = String(perjumpaan || '').trim();
     return items.some(item => item.unit === unit && String(item.perjumpaan || '').trim() === targetP);
-  },
-
-  async getKehadiranList() {
-    const url = `${FIRESTORE_CONFIG.baseUrl}kehadiran?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url);
-    if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai kehadiran.' };
-    const data = await res.json();
-    const list = (data.documents || []).map(firestoreToJs).sort((a, b) => {
-      if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
-      return (b.timestamp || '').localeCompare(a.timestamp || '');
-    });
-    return { status: 'success', data: list };
-  },
-
-  deleteKehadiran(id) { return this.deleteDoc('kehadiran', id); },
-  async deleteAllKehadiran() {
-    const count = await this.deleteAllInCollection('kehadiran');
-    return { status: 'success', message: `${count} rekod kehadiran berjaya dipadam sepenuhnya.` };
-  },
-
-  async findKehadiranForUnitPerjumpaan(unit, perjumpaan, tarikh) {
-    const url = `${FIRESTORE_CONFIG.baseUrl}kehadiran?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Gagal menyemak rekod kehadiran.');
-    const docs = (await res.json()).documents || [];
-    const targetP = String(perjumpaan || '').trim();
-    const mergedRekod = {};
-    let latestTarikh = '';
-    let foundAny = false;
-    let fallbackMatch = null;
-    const filledYears = [];
-
-    for (const doc of docs) {
-      const item = firestoreToJs(doc);
-      const rekod = item.rekod || {};
-      const keys = Object.keys(rekod);
-      if (keys.length === 0) continue;
-
-      if (item.unit === unit && String(item.perjumpaan || '').trim() === targetP) {
-        foundAny = true;
-        if (item.tahun && !filledYears.includes(item.tahun)) filledYears.push(item.tahun);
-        for (const k of keys) mergedRekod[k] = rekod[k];
-        if ((item.tarikh || '') > latestTarikh) latestTarikh = item.tarikh || '';
-      }
-      if (!foundAny && tarikh && item.unit === unit && item.tarikh === tarikh && !item.perjumpaan) {
-        fallbackMatch = { exists: true, data: rekod, tarikh: item.tarikh || '', filledYears: item.tahun ? [item.tahun] : [] };
-      }
-    }
-    if (foundAny) return { exists: true, data: mergedRekod, tarikh: latestTarikh, filledYears };
-    if (fallbackMatch) return fallbackMatch;
-    return { exists: false, data: {}, tarikh: '', filledYears: [] };
-  },
-
-  async hasExistingLaporan(unit, perjumpaan) {
-    const url = `${FIRESTORE_CONFIG.baseUrl}laporan?pageSize=500&key=${FIRESTORE_CONFIG.apiKey}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Gagal menyemak rekod laporan.');
-    const docs = (await res.json()).documents || [];
-    const targetP = String(perjumpaan || '').trim();
-    return docs.some(d => {
-      const item = firestoreToJs(d);
-      return item.unit === unit && String(item.perjumpaan || '').trim() === targetP;
-    });
   },
 
   async checkLaporanEligibility(unit, perjumpaan, tarikh) {
@@ -731,6 +655,28 @@ const SORT_CARTA = (a, b) => (a.unit || '').localeCompare((b.unit || ''), 'ms', 
   async deleteAllPenglibatanPencapaian() {
     const count = await this.deleteAllInCollection('penglibatan_pencapaian');
     return { status: 'success', message: `${count} rekod pelibatan & pencapaian berjaya dipadam sepenuhnya.` };
+  },
+
+  async getPenglibatanPencapaianList() {
+    const cached = CacheManager.get('penglibatan_pencapaian');
+    if (cached) return { status: 'success', data: cached };
+
+    const url = `${FIRESTORE_CONFIG.baseUrl}penglibatan_pencapaian?pageSize=1000&key=${FIRESTORE_CONFIG.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod penglibatan & pencapaian.' };
+    const data = await res.json();
+    const list = (data.documents || []).map(firestoreToJs).sort((a, b) => {
+      if ((a.tarikh || '') !== (b.tarikh || '')) return (b.tarikh || '').localeCompare(a.tarikh || '');
+      return (b.timestamp || '').localeCompare(a.timestamp || '');
+    });
+    CacheManager.set('penglibatan_pencapaian', list);
+    return { status: 'success', data: list };
+  },
+
+  deletePenglibatanPencapaian(id) { return this.deleteDoc('penglibatan_pencapaian', id); },
+  async deleteAllPenglibatanPencapaian() {
+    const count = await this.deleteAllInCollection('penglibatan_pencapaian');
+    return { status: 'success', message: `${count} rekod penglibatan & pencapaian berjaya dipadam sepenuhnya.` };
   },
 
   // Alias bagi panggilan frontend yang menggunakan ejaan "Pelibatan"
