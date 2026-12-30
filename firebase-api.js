@@ -7,8 +7,8 @@
  */
 
 const FIRESTORE_CONFIG = {
-  projectId: 'koku-pro',
-  apiKey: 'AIzaSyDgyqe3xIKVdpFRREIYtWRckRfvLN7nGkc',
+  projectId: 'koku-pro-bb179',
+  apiKey: 'AIzaSyD1KRUK6KBBWzUoLxlhBUGqAgOj1y9CFJs',
   get baseUrl() {
     return `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/(default)/documents/`;
   }
