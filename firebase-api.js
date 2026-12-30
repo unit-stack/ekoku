@@ -1,11 +1,4 @@
 /**
- * firebase-api.js
- * Mengendalikan sambungan ke Firebase (Auth & Firestore)
- * Pastikan anda menggantikan nilai firebaseConfig dengan projek Firebase anda sendiri.
- */
-
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import {/**
  * =========================================================================
  * ADAPTER FIREBASE REALTIME DATABASE (REST API) UNTUK GITHUB PAGES
  * Menggantikan Firestore & `google.script.run` secara automatik.
@@ -766,53 +759,3 @@ function startRealtimeSync(onDataChanged) {
 }
 
 window.startRealtimeSync = startRealtimeSync;
-    return onSnapshot(colRef, (snapshot) => {
-        const items = [];
-        snapshot.forEach((docSnap) => {
-            items.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        callback(items);
-    }, (error) => {
-        console.error(`Ralat membaca koleksi ${collectionName}:`, error);
-    });
-}
-
-/**
- * Menambah rekod baharu
- */
-export async function addRecord(collectionName, data) {
-    if (!db || !currentUser) {
-        return { id: 'local_' + Date.now(), ...data };
-    }
-    const colRef = getPublicCollection(collectionName);
-    const docRef = await addDoc(colRef, {
-        ...data,
-        createdAt: new Date().toISOString()
-    });
-    return { id: docRef.id, ...data };
-}
-
-/**
- * Mengemaskini rekod sedia ada
- */
-export async function updateRecord(collectionName, id, data) {
-    if (!db || !currentUser || id.startsWith('local_')) return true;
-    const docRef = doc(db, 'artifacts', appId, 'public', 'data', collectionName, id);
-    await updateDoc(docRef, {
-        ...data,
-        updatedAt: new Date().toISOString()
-    });
-    return true;
-}
-
-/**
- * Memadam rekod
- */
-export async function deleteRecord(collectionName, id) {
-    if (!db || !currentUser || id.startsWith('local_')) return true;
-    const docRef = doc(db, 'artifacts', appId, 'public', 'data', collectionName, id);
-    await deleteDoc(docRef);
-    return true;
-}
-
-export { currentUser };
