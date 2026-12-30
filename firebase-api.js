@@ -350,20 +350,12 @@ const FirestoreAPI = {
     const safeTahunId = String(data.tahun || '').trim().replace(/[^a-zA-Z0-9]/g, '_');
     const docId = safePerjId ? `P${safePerjId}_${safeUnitId}${safeTahunId ? '_' + safeTahunId : ''}` : `${data.tarikh}_${safeUnitId}`;
 
-    // Ambil rekod sedia ada daripada cache tempatan dahulu untuk elak overwrites & jimat GET
-    const cachedList = CacheManager.get('kehadiran') || [];
-    const cachedDoc = Array.isArray(cachedList) ? cachedList.find(x => x.firebase_id === docId) : null;
-    let currentRekod = (cachedDoc && cachedDoc.rekod) ? { ...cachedDoc.rekod } : {};
-
-    // Jika tiada dalam cache, semak sekali dari server
-    if (!cachedDoc) {
-      const getRes = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran/${encodeURIComponent(docId)}.json`);
-      if (getRes.ok) {
-        const existingJson = await getRes.json();
-        currentRekod = (existingJson && existingJson.rekod) ? { ...existingJson.rekod } : {};
-      }
+    let currentRekod = {};
+    const getRes = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran/${encodeURIComponent(docId)}.json`);
+    if (getRes.ok) {
+      const existingJson = await getRes.json();
+      currentRekod = (existingJson && existingJson.rekod) || {};
     }
-
     for (const k in data.rekod) currentRekod[k] = data.rekod[k];
 
     const payloadObj = {
@@ -685,63 +677,3 @@ Object.defineProperty(window.google.script, 'run', {
     return createScriptRunner();
   }
 });
-
-// ==================== REALTIME SYNC (KEHADIRAN SAHAJA - RINGAN) ====================
-window.startKehadiranRealtimeSync = function(onUpdateCallback) {
-  try {
-    const url = `${RTDB_CONFIG.baseUrl}kehadiran.json`;
-    const es = new EventSource(url);
-
-    const handleEvent = (e) => {
-      try {
-        const payload = JSON.parse(e.data);
-        if (!payload || !payload.path) return;
-        const path = payload.path;
-        const data = payload.data;
-
-        if (path === '/') {
-          // Muat turun awal / ganti keseluruhan
-          if (data && typeof data === 'object') {
-            const list = rtdbObjToArray(data).sort(SORT_BY_TARIKH_DESC);
-            CacheManager.set('kehadiran', list);
-            if (typeof onUpdateCallback === 'function') onUpdateCallback(list);
-          }
-          return;
-        }
-
-        // Perubahan 1 dokumen sahaja (contoh: "/P1_Pengakap_Tahun_4")
-        const docId = path.replace(/^\//, '').split('/')[0];
-        if (!docId) return;
-
-        if (data === null) {
-          CacheManager.remove('kehadiran', docId);
-        } else {
-          // Jika kemaskini separa di dalam docId, segerakkan 1 dokumen itu sahaja
-          if (path.split('/').length > 2) {
-            FirestoreAPI.syncDoc('kehadiran', docId, SORT_BY_TARIKH_DESC).then(() => {
-              if (typeof onUpdateCallback === 'function') {
-                onUpdateCallback(CacheManager.get('kehadiran') || []);
-              }
-            });
-            return;
-          }
-          CacheManager.upsert('kehadiran', { ...data, firebase_id: docId }, SORT_BY_TARIKH_DESC);
-        }
-
-        if (typeof onUpdateCallback === 'function') {
-          onUpdateCallback(CacheManager.get('kehadiran') || []);
-        }
-      } catch (err) {
-        console.warn('Ralat memproses event kehadiran:', err);
-      }
-    };
-
-    es.addEventListener('put', handleEvent);
-    es.addEventListener('patch', handleEvent);
-    es.onerror = () => {
-      console.warn('Sambungan Realtime Kehadiran terputus sementara, akan cuba semula...');
-    };
-  } catch (err) {
-    console.warn('EventSource tidak disokong:', err);
-  }
-};
