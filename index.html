@@ -96,12 +96,6 @@
               <i class="ph-fill ph-folder-open text-xl"></i>
               <span>Fail Unit</span>
             </button>
-
-            <button type="button" onclick="switchMainGroup('admin')" id="menu-admin" class="main-menu-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-blue-100 hover:bg-white/10 transition-all">
-              <i class="ph-fill ph-shield-check text-xl"></i>
-              <span>Pentadbir (Admin)</span>
-              <i id="adminLockIcon" class="ph ph-lock-simple ml-auto text-sm text-blue-300"></i>
-            </button>
           </nav>
         </div>
 
@@ -125,8 +119,8 @@
           <!-- Jalur Emas Rasmi KPM di bahagian paling atas -->
           <div class="h-1 w-full bg-gradient-to-r from-primary via-accent to-primary"></div>
 
-          <!-- Header Utama: Biru Korporat di Mobile, Putih Bersih di Desktop -->
-          <div class="bg-primary lg:bg-white/95 text-white lg:text-slate-800 backdrop-blur-md border-b border-primaryLight lg:border-slate-200/80 px-3.5 sm:px-6 py-2.5 lg:py-3 flex items-center justify-between gap-3">
+          <!-- Header Utama: Biru Korporat untuk Semua Paparan (Mobile, Tablet & Desktop) -->
+          <div class="bg-primary text-white border-b-2 border-accent px-3.5 sm:px-6 py-2.5 lg:py-3 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <button type="button" onclick="toggleSidebar()" aria-label="Buka Menu" class="lg:hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all shrink-0">
                 <i class="ph ph-list text-xl"></i>
@@ -142,18 +136,23 @@
                 <p id="mobileHeaderSchoolName" class="lg:hidden text-[10px] font-bold uppercase tracking-wider text-accent truncate">
                   Sistem Kokurikulum Sekolah
                 </p>
-                <div id="topNavTitle" class="text-sm sm:text-base font-bold text-white lg:text-primary flex items-center gap-2 truncate">
-                  <i class="ph-fill ph-house text-accent lg:text-primary"></i> <span>Halaman Utama</span>
+                <div id="topNavTitle" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 truncate">
+                  <i class="ph-fill ph-house text-accent"></i> <span>Halaman Utama</span>
                 </div>
               </div>
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 lg:bg-emerald-50 text-emerald-200 lg:text-emerald-700 text-[11px] font-semibold border border-white/15 lg:border-emerald-200">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 lg:bg-emerald-500 animate-pulse"></span>
-                <span class="hidden sm:inline">Pangkalan Data Aktif</span>
-                <span class="sm:hidden">Aktif</span>
-              </span>
+              <button type="button" id="btnTopAdminLogin" onclick="openAdminLoginModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent hover:bg-amber-400 text-primary text-xs font-bold shadow-sm transition-all">
+                <i class="ph-fill ph-shield-check text-sm"></i>
+                <span class="hidden sm:inline">Log Masuk Admin</span>
+                <span class="sm:hidden">Admin</span>
+              </button>
+              <button type="button" id="btnTopAdminLogout" onclick="logoutAdmin()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition-all">
+                <i class="ph ph-sign-out text-sm"></i>
+                <span class="hidden sm:inline">Log Keluar Admin</span>
+                <span class="sm:hidden">Keluar</span>
+              </button>
             </div>
           </div>
 
@@ -221,7 +220,7 @@
 
           <!-- ==================== VIEW 0: HALAMAN UTAMA ==================== -->
           <section id="view-utama" class="view-section space-y-5 sm:space-y-6">
-            <div class="bg-gradient-to-br from-primary via-primary to-primaryLight text-white rounded-3xl card-shadow p-6 sm:p-8 border border-primaryLight relative overflow-hidden">
+            <div class="bg-gradient-to-br from-primary via-primary to-primaryLight text-white rounded-3xl card-shadow p-6 sm:p-8 border-2 border-accent relative overflow-hidden">
               <div class="absolute -right-10 -bottom-10 w-52 h-52 rounded-full bg-accent/10 pointer-events-none"></div>
               <div class="max-w-2xl space-y-3.5 relative z-10">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-accent border border-accent/30 text-[11px] font-bold tracking-wide uppercase">
@@ -233,55 +232,30 @@
                 <p class="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
                   Urus Kehadiran Perjumpaan Mingguan, Laporan Perjumpaan Mingguan, Rekod Pelibatan &amp; Pencapaian serta pemantauan statistik unit kokurikulum.
                 </p>
-
-                <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5 pt-2">
-                  <button type="button" onclick="openQuickModule('kehadiran')" class="inline-flex items-center justify-center sm:justify-start gap-2 px-5 py-3 rounded-xl bg-accent hover:bg-amber-400 text-primary text-xs sm:text-sm font-bold shadow-md active:scale-[0.99] transition-all">
-                    <i class="ph-fill ph-check-square-offset text-lg"></i>
-                    <span>Rekod Kehadiran</span>
-                  </button>
-                  <button type="button" onclick="openQuickModule('laporan')" class="inline-flex items-center justify-center sm:justify-start gap-2 px-5 py-3 rounded-xl bg-white/12 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-semibold active:scale-[0.99] transition-all">
-                    <i class="ph-fill ph-file-pdf text-lg text-accent"></i>
-                    <span>Laporan Perjumpaan</span>
-                  </button>
-                  <button type="button" onclick="switchMainGroup('pencapaian')" class="inline-flex items-center justify-center sm:justify-start gap-2 px-5 py-3 rounded-xl bg-white/12 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-semibold active:scale-[0.99] transition-all">
-                    <i class="ph-fill ph-trophy text-lg text-accent"></i>
-                    <span>Pelibatan &amp; Pencapaian</span>
-                  </button>
-                </div>
               </div>
             </div>
 
-            <!-- Kad Ringkasan Data -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-              <div class="bg-white/95 rounded-2xl card-shadow p-4 sm:p-5 border border-slate-200/80 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-2xl shrink-0">
-                  <i class="ph-fill ph-folders"></i>
-                </div>
-                <div>
-                  <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Unit Berdaftar</p>
-                  <p id="statWelcomeUnits" class="text-2xl font-extrabold text-primary">0</p>
-                </div>
-              </div>
+            <!-- Butang Akses Pantas (Menggantikan Kad Ringkasan) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+              <button type="button" onclick="openQuickModule('kehadiran')" class="bg-primary hover:bg-primaryLight text-white border-2 border-accent rounded-2xl card-shadow p-5 sm:p-6 flex items-center justify-center gap-3 text-sm sm:text-base font-extrabold active:scale-[0.99] transition-all w-full">
+                <i class="ph-fill ph-check-square-offset text-2xl text-accent"></i>
+                <span>Rekod Kehadiran</span>
+              </button>
 
-              <div class="bg-white/95 rounded-2xl card-shadow p-4 sm:p-5 border border-slate-200/80 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-2xl shrink-0">
-                  <i class="ph-fill ph-student"></i>
-                </div>
-                <div>
-                  <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Jumlah Murid</p>
-                  <p id="statWelcomeMurid" class="text-2xl font-extrabold text-primary">0</p>
-                </div>
-              </div>
+              <button type="button" onclick="openQuickModule('laporan')" class="bg-primary hover:bg-primaryLight text-white border-2 border-accent rounded-2xl card-shadow p-5 sm:p-6 flex items-center justify-center gap-3 text-sm sm:text-base font-extrabold active:scale-[0.99] transition-all w-full">
+                <i class="ph-fill ph-file-pdf text-2xl text-accent"></i>
+                <span>Laporan Perjumpaan</span>
+              </button>
 
-              <div class="bg-white/95 rounded-2xl card-shadow p-4 sm:p-5 border border-slate-200/80 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center text-2xl shrink-0">
-                  <i class="ph-fill ph-chalkboard-teacher"></i>
-                </div>
-                <div>
-                  <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Guru Penasihat</p>
-                  <p id="statWelcomeGuru" class="text-2xl font-extrabold text-primary">0</p>
-                </div>
-              </div>
+              <button type="button" onclick="switchMainGroup('pencapaian')" class="bg-primary hover:bg-primaryLight text-white border-2 border-accent rounded-2xl card-shadow p-5 sm:p-6 flex items-center justify-center gap-3 text-sm sm:text-base font-extrabold active:scale-[0.99] transition-all w-full">
+                <i class="ph-fill ph-trophy text-2xl text-accent"></i>
+                <span>Pelibatan &amp; Pencapaian</span>
+              </button>
+
+              <button type="button" onclick="switchMainGroup('fail-unit')" class="bg-primary hover:bg-primaryLight text-white border-2 border-accent rounded-2xl card-shadow p-5 sm:p-6 flex items-center justify-center gap-3 text-sm sm:text-base font-extrabold active:scale-[0.99] transition-all w-full">
+                <i class="ph-fill ph-folder-open text-2xl text-accent"></i>
+                <span>Fail Unit</span>
+              </button>
             </div>
           </section>
 
@@ -2199,7 +2173,7 @@
     <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-primary text-white shadow-[0_-4px_20px_rgba(11,37,69,0.2)]">
       <!-- Jalur Emas Rasmi KPM di bahagian atas bar navigasi bawah -->
       <div class="h-1 w-full bg-gradient-to-r from-primary via-accent to-primary"></div>
-      <div class="grid grid-cols-4 gap-1 max-w-md mx-auto px-2 py-1.5">
+      <div id="mobileBottomNavGrid" class="grid grid-cols-4 gap-1 max-w-md mx-auto px-2 py-1.5">
         <button type="button" onclick="switchMainGroup('utama')" id="mnav-utama" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-accent bg-white/10 font-bold transition-all">
           <i class="ph-fill ph-house text-xl"></i>
           <span class="text-[10px] mt-0.5">Utama</span>
@@ -2212,9 +2186,9 @@
           <i class="ph-fill ph-trophy text-xl"></i>
           <span class="text-[10px] mt-0.5">PAJSK</span>
         </button>
-        <button type="button" onclick="switchMainGroup('admin')" id="mnav-admin" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-blue-200 hover:text-white font-medium transition-all">
-          <i class="ph-fill ph-shield-check text-xl"></i>
-          <span class="text-[10px] mt-0.5">Admin</span>
+        <button type="button" onclick="switchMainGroup('fail-unit')" id="mnav-fail-unit" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-blue-200 hover:text-white font-medium transition-all">
+          <i class="ph-fill ph-folder-open text-xl"></i>
+          <span class="text-[10px] mt-0.5">Fail Unit</span>
         </button>
       </div>
     </nav>
