@@ -1,14 +1,14 @@
 /**
  * =========================================================================
- * ADAPTER FIREBASE REALTIME DATABASE (REST API) UNTUK GITHUB PAGES
- * Menggantikan Firestore & `google.script.run` secara automatik.
+ * ADAPTER CLOUDFLARE WORKER + D1 DATABASE (REST API) UNTUK GITHUB PAGES
+ * Menggantikan Firebase Realtime Database & `google.script.run`.
  * =========================================================================
  */
 
-// TUKAR URL INI kepada URL Firebase Realtime Database anda!
-// Pastikan berakhir dengan '/' (contoh: https://projek-anda-default-rtdb.asia-southeast1.firebasedatabase.app/)
-const RTDB_CONFIG = {
-  baseUrl: 'https://koku-pro-bb179-default-rtdb.asia-southeast1.firebasedatabase.app/'
+// TUKAR URL INI kepada URL Cloudflare Worker anda!
+// Pastikan berakhir dengan '/' (contoh: https://koku-api.nama-anda.workers.dev/)
+const CF_API_CONFIG = {
+  baseUrl: 'skbukoku-api.wanfaizsp16.workers.dev'
 };
 
 function generateUuid() {
@@ -18,44 +18,54 @@ function generateUuid() {
   return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
 }
 
-// Helper: Tukar objek RTDB ({ id1: {...}, id2: {...} }) kepada Array ([{ firebase_id: id1, ... }])
-function rtdbObjToArray(obj) {
-  if (!obj || typeof obj !== 'object') return [];
-  return Object.keys(obj).map(key => ({
-    ...obj[key],
-    firebase_id: key
-  }));
-}
-
 // Fungsi susunan konsisten
 const SORT_MURID = (a, b) => (a.nama || '').localeCompare(b.nama || '');
 const SORT_GURU = (a, b) => (a.nama || '').localeCompare(b.nama || '');
 const SORT_BY_TARIKH_DESC = (a, b) => (b.tarikh || b.timestamp || '').localeCompare(a.tarikh || a.timestamp || '');
 const SORT_CARTA = (a, b) => (a.unit || '').localeCompare(b.unit || '');
 
-// ==================== API FIREBASE REALTIME DATABASE ====================
+// Helper: Bina URL API Cloudflare
+function cfUrl(collectionName, docId) {
+  const base = CF_API_CONFIG.baseUrl.endsWith('/')
+    ? CF_API_CONFIG.baseUrl
+    : CF_API_CONFIG.baseUrl + '/';
+  if (docId) {
+    return `${base}api/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
+  }
+  return `${base}api/${encodeURIComponent(collectionName)}`;
+}
+
+// Helper: Tukar respons JSON ({ data: [...] } atau Array) kepada Array seragam
+function normalizeList(json) {
+  if (Array.isArray(json)) return json;
+  if (json && Array.isArray(json.data)) return json.data;
+  return [];
+}
+
+// ==================== API CLOUDFLARE D1 ====================
 const FirestoreAPI = {
   /**
-   * Ambil satu dokumen terus daripada server.
+   * Ambil satu dokumen terus daripada Cloudflare Worker.
    */
   async getDoc(collectionName, docId) {
     if (!docId) return null;
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}${collectionName}/${encodeURIComponent(docId)}.json`);
+    const res = await fetch(cfUrl(collectionName, docId));
     if (!res.ok) return null;
-    const data = await res.json();
+    const json = await res.json();
+    const data = json && json.data !== undefined ? json.data : json;
     if (!data) return null;
-    return { ...data, firebase_id: docId };
+    return { ...data, firebase_id: data.firebase_id || docId };
   },
 
   async deleteAllInCollection(collectionName) {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}${collectionName}.json`, { method: 'DELETE' });
+    const res = await fetch(cfUrl(collectionName), { method: 'DELETE' });
     if (!res.ok) throw new Error('Gagal memadam dokumen pukal.');
     return 'Semua';
   },
 
   async deleteDoc(collectionName, docId) {
     if (!docId) return { status: 'error', message: 'ID dokumen tidak sah.' };
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}${collectionName}/${encodeURIComponent(docId)}.json`, {
+    const res = await fetch(cfUrl(collectionName, docId), {
       method: 'DELETE'
     });
     if (res.ok) {
@@ -66,25 +76,23 @@ const FirestoreAPI = {
 
   // --- UNIT KOKURIKULUM ---
   async addUnitKoku(data) {
-    data.timestamp = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}unit_koku.json`, {
+    const record = { ...data, firebase_id: generateUuid(), timestamp: new Date().toISOString() };
+    const res = await fetch(cfUrl('unit_koku'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(record)
     });
-    const json = await res.json();
-    if (res.ok && json.name) {
+    if (res.ok) {
       return { status: 'success', message: 'Unit Kokurikulum berjaya didaftarkan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan unit.' };
   },
 
   async getUnitKokuList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}unit_koku.json`);
+    const res = await fetch(cfUrl('unit_koku'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data unit.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json);
-    return { status: 'success', data: list };
+    return { status: 'success', data: normalizeList(json) };
   },
 
   deleteUnitKoku(id) { return this.deleteDoc('unit_koku', id); },
@@ -95,25 +103,24 @@ const FirestoreAPI = {
 
   // --- MURID ---
   async addMurid(data) {
-    data.timestamp = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}murid.json`, {
+    const record = { ...data, firebase_id: generateUuid(), timestamp: new Date().toISOString() };
+    const res = await fetch(cfUrl('murid'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(record)
     });
-    const json = await res.json();
-    if (res.ok && json.name) {
+    if (res.ok) {
       return { status: 'success', message: 'Rekod murid berjaya didaftarkan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan murid.' };
   },
 
   async updateMurid(docId, data) {
-    data.updated_at = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}murid/${encodeURIComponent(docId)}.json`, {
+    const payload = { ...data, updated_at: new Date().toISOString() };
+    const res = await fetch(cfUrl('murid', docId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(payload)
     });
     if (res.ok) {
       return { status: 'success', message: 'Rekod murid berjaya dikemaskini!' };
@@ -123,28 +130,26 @@ const FirestoreAPI = {
 
   async addMuridBulk(dataArray) {
     const timestamp = new Date().toISOString();
-    const patchObj = {};
-    const items = dataArray.slice(0, 2000).map(item => {
-      const id = generateUuid();
-      const record = { ...item, timestamp };
-      patchObj[id] = record;
-      return { ...record, firebase_id: id };
-    });
+    const items = dataArray.slice(0, 2000).map(item => ({
+      ...item,
+      firebase_id: generateUuid(),
+      timestamp
+    }));
 
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}murid.json`, {
-      method: 'PATCH',
+    const res = await fetch(cfUrl('murid') + '/bulk', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patchObj)
+      body: JSON.stringify(items)
     });
     if (!res.ok) return { status: 'error', message: 'Ralat muat naik pukal murid.' };
     return { status: 'success', message: `${items.length} rekod berjaya dimuat naik!` };
   },
 
   async getMuridList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}murid.json`);
+    const res = await fetch(cfUrl('murid'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data murid.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json).sort(SORT_MURID);
+    const list = normalizeList(json).sort(SORT_MURID);
     return { status: 'success', data: list };
   },
 
@@ -156,14 +161,13 @@ const FirestoreAPI = {
 
   // --- GURU ---
   async addGuru(data) {
-    data.timestamp = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}guru.json`, {
+    const record = { ...data, firebase_id: generateUuid(), timestamp: new Date().toISOString() };
+    const res = await fetch(cfUrl('guru'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(record)
     });
-    const json = await res.json();
-    if (res.ok && json.name) {
+    if (res.ok) {
       return { status: 'success', message: 'Rekod guru berjaya didaftarkan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan guru.' };
@@ -171,17 +175,15 @@ const FirestoreAPI = {
 
   async addGuruBulk(dataArray) {
     const timestamp = new Date().toISOString();
-    const patchObj = {};
-    const items = dataArray.map(item => {
-      const id = generateUuid();
-      const record = { ...item, timestamp };
-      patchObj[id] = record;
-      return { ...record, firebase_id: id };
-    });
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}guru.json`, {
-      method: 'PATCH',
+    const items = dataArray.map(item => ({
+      ...item,
+      firebase_id: generateUuid(),
+      timestamp
+    }));
+    const res = await fetch(cfUrl('guru') + '/bulk', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patchObj)
+      body: JSON.stringify(items)
     });
     if (res.ok) {
       return { status: 'success', message: `${items.length} rekod guru dimuat naik!` };
@@ -190,10 +192,10 @@ const FirestoreAPI = {
   },
 
   async getGuruList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}guru.json`);
+    const res = await fetch(cfUrl('guru'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data guru.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json).sort(SORT_GURU);
+    const list = normalizeList(json).sort(SORT_GURU);
     return { status: 'success', data: list };
   },
 
@@ -217,14 +219,14 @@ const FirestoreAPI = {
     const docId = safePerjId ? `P${safePerjId}_${safeUnitId}${safeTahunId ? '_' + safeTahunId : ''}` : `${data.tarikh}_${safeUnitId}`;
 
     let currentRekod = {};
-    const getRes = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran/${encodeURIComponent(docId)}.json`);
-    if (getRes.ok) {
-      const existingJson = await getRes.json();
-      currentRekod = (existingJson && existingJson.rekod) || {};
+    const existing = await this.getDoc('kehadiran', docId);
+    if (existing && existing.rekod) {
+      currentRekod = { ...existing.rekod };
     }
     for (const k in data.rekod) currentRekod[k] = data.rekod[k];
 
     const payloadObj = {
+      firebase_id: docId,
       tarikh: data.tarikh,
       unit: data.unit,
       perjumpaan: String(data.perjumpaan || ''),
@@ -233,8 +235,8 @@ const FirestoreAPI = {
       timestamp: new Date().toISOString()
     };
 
-    const patchRes = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran/${encodeURIComponent(docId)}.json`, {
-      method: 'PATCH',
+    const patchRes = await fetch(cfUrl('kehadiran', docId), {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payloadObj)
     });
@@ -245,10 +247,10 @@ const FirestoreAPI = {
   },
 
   async getKehadiranList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran.json`);
+    const res = await fetch(cfUrl('kehadiran'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai kehadiran.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json).sort(SORT_BY_TARIKH_DESC);
+    const list = normalizeList(json).sort(SORT_BY_TARIKH_DESC);
     return { status: 'success', data: list };
   },
 
@@ -321,33 +323,32 @@ const FirestoreAPI = {
     if (!attCheck.exists) {
       return { status: 'error', message: `Kehadiran bagi ${data.unit} (Perjumpaan Ke-${data.perjumpaan}) belum diisi.` };
     }
-    data.timestamp = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}laporan.json`, {
+    const record = { ...data, firebase_id: generateUuid(), timestamp: new Date().toISOString() };
+    const res = await fetch(cfUrl('laporan'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(record)
     });
-    const json = await res.json();
-    if (res.ok && json.name) {
+    if (res.ok) {
       return { status: 'success', message: 'Laporan perjumpaan berjaya disimpan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan laporan.' };
   },
 
   async getLaporanList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}laporan.json`);
+    const res = await fetch(cfUrl('laporan'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai laporan.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json).sort(SORT_BY_TARIKH_DESC);
+    const list = normalizeList(json).sort(SORT_BY_TARIKH_DESC);
     return { status: 'success', data: list };
   },
 
   async updateLaporan(docId, data) {
-    data.updated_at = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}laporan/${encodeURIComponent(docId)}.json`, {
+    const payload = { ...data, updated_at: new Date().toISOString() };
+    const res = await fetch(cfUrl('laporan', docId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(payload)
     });
     if (res.ok) {
       return { status: 'success', message: 'Laporan perjumpaan berjaya dikemaskini!' };
@@ -367,29 +368,27 @@ const FirestoreAPI = {
       return { status: 'error', message: 'Tiada rekod murid untuk disimpan.' };
     }
     const timestamp = new Date().toISOString();
-    const patchObj = {};
-    const items = dataArray.map(item => {
-      const id = generateUuid();
-      const record = { ...item, timestamp };
-      patchObj[id] = record;
-      return { ...record, firebase_id: id };
-    });
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}penglibatan_pencapaian.json`, {
-      method: 'PATCH',
+    const items = dataArray.map(item => ({
+      ...item,
+      firebase_id: generateUuid(),
+      timestamp
+    }));
+    const res = await fetch(cfUrl('penglibatan_pencapaian') + '/bulk', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patchObj)
+      body: JSON.stringify(items)
     });
     if (res.ok) {
       return { status: 'success', message: `${items.length} rekod pelibatan & pencapaian berjaya disimpan!` };
     }
-    return { status: 'error', message: 'Ralat Pukal Realtime Database.' };
+    return { status: 'error', message: 'Ralat Pukal Cloudflare Database.' };
   },
 
   async getPenglibatanPencapaianList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}penglibatan_pencapaian.json`);
+    const res = await fetch(cfUrl('penglibatan_pencapaian'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod pelibatan & pencapaian.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json).sort(SORT_BY_TARIKH_DESC);
+    const list = normalizeList(json).sort(SORT_BY_TARIKH_DESC);
     return { status: 'success', data: list };
   },
 
@@ -415,26 +414,24 @@ const FirestoreAPI = {
       admin_id: 'admin',
       admin_pass: 'admin123'
     };
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}tetapan/app_config.json`);
-    if (res.ok) {
-      const json = await res.json();
-      const merged = { ...defaultSettings, ...(json || {}) };
-      return { status: 'success', data: merged };
+    const data = await this.getDoc('tetapan', 'app_config');
+    if (data) {
+      return { status: 'success', data: { ...defaultSettings, ...data } };
     }
     return { status: 'success', data: defaultSettings };
   },
 
   async saveAppSettings(data) {
-    const payloadObj = { ...data, timestamp: new Date().toISOString() };
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}tetapan/app_config.json`, {
-      method: 'PATCH',
+    const payloadObj = { ...data, firebase_id: 'app_config', timestamp: new Date().toISOString() };
+    const res = await fetch(cfUrl('tetapan', 'app_config'), {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payloadObj)
     });
     if (res.ok) {
       return { status: 'success', message: 'Tetapan aplikasi berjaya disimpan!' };
     }
-    return { status: 'error', message: 'Ralat Realtime Database.' };
+    return { status: 'error', message: 'Ralat Cloudflare Database.' };
   },
 
   // --- CARTA ORGANISASI ---
@@ -443,23 +440,23 @@ const FirestoreAPI = {
     const safeUnitId = String(data.unit).replace(/[^a-zA-Z0-9]/g, '_');
     const safeKatId = String(data.kategori).replace(/[^a-zA-Z0-9]/g, '_');
     const docId = `${safeKatId}_${safeUnitId}`;
-    data.timestamp = new Date().toISOString();
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}carta_organisasi/${encodeURIComponent(docId)}.json`, {
-      method: 'PATCH',
+    const record = { ...data, firebase_id: docId, timestamp: new Date().toISOString() };
+    const res = await fetch(cfUrl('carta_organisasi', docId), {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+      body: JSON.stringify(record)
     });
     if (res.ok) {
       return { status: 'success', message: `Carta Organisasi bagi ${data.unit} berjaya disimpan!` };
     }
-    return { status: 'error', message: 'Ralat Realtime Database.' };
+    return { status: 'error', message: 'Ralat Cloudflare Database.' };
   },
 
   async getCartaOrganisasiList() {
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}carta_organisasi.json`);
+    const res = await fetch(cfUrl('carta_organisasi'));
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai carta organisasi.' };
     const json = await res.json();
-    const list = rtdbObjToArray(json).sort(SORT_CARTA);
+    const list = normalizeList(json).sort(SORT_CARTA);
     return { status: 'success', data: list };
   },
 
