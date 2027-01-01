@@ -1,4 +1,4 @@
-// ==================== STATE GLOBAL (script)====================
+  // ==================== STATE GLOBAL (script)====================
   let globalUnitList = [];
   let globalMuridList = [];
   let globalGuruList = [];
@@ -432,20 +432,20 @@
     }
 
     const titleMap = {
-      utama: '<i class="ph-fill ph-house text-accent lg:text-primary"></i> <span>Halaman Utama</span>',
-      kehadiran: '<i class="ph-fill ph-check-square-offset text-accent lg:text-primary"></i> <span>Kehadiran Mingguan</span>',
-      laporan: '<i class="ph-fill ph-file-pdf text-accent lg:text-primary"></i> <span>Laporan &amp; Jana PDF</span>',
-      'statistik-perjumpaan': '<i class="ph-fill ph-chart-bar text-accent lg:text-primary"></i> <span>Perjumpaan &rsaquo; Statistik</span>',
-      pencapaian: '<i class="ph-fill ph-trophy text-accent lg:text-primary"></i> <span>Pelibatan &amp; Pencapaian</span>',
-      'rekod-pajsk': '<i class="ph-fill ph-ranking text-accent lg:text-primary"></i> <span>Rekod PAJSK (Ranking Murid)</span>',
-      'statistik-pajsk': '<i class="ph-fill ph-chart-bar text-accent lg:text-primary"></i> <span>Pelibatan &amp; Pencapaian &rsaquo; Statistik</span>',
-      'carta-organisasi': '<i class="ph-fill ph-tree-structure text-accent lg:text-primary"></i> <span>Fail Unit &rsaquo; Carta Organisasi</span>',
-      'pelaporan-unit': '<i class="ph-fill ph-user-list text-accent lg:text-primary"></i> <span>Fail Unit &rsaquo; Pelaporan (Profil Murid)</span>',
-      unit: '<i class="ph-fill ph-folders text-accent lg:text-primary"></i> <span>Admin &rsaquo; Pengurusan Unit</span>',
-      murid: '<i class="ph-fill ph-student text-accent lg:text-primary"></i> <span>Admin &rsaquo; Data Murid</span>',
-      guru: '<i class="ph-fill ph-chalkboard-teacher text-accent lg:text-primary"></i> <span>Admin &rsaquo; Data Guru</span>',
-      statistik: '<i class="ph-fill ph-chart-bar text-accent lg:text-primary"></i> <span>Admin &rsaquo; Statistik</span>',
-      tetapan: '<i class="ph-fill ph-gear text-accent lg:text-primary"></i> <span>Admin &rsaquo; Tetapan</span>'
+      utama: '<i class="ph-fill ph-house text-accent"></i> <span>Halaman Utama</span>',
+      kehadiran: '<i class="ph-fill ph-check-square-offset text-accent"></i> <span>Kehadiran Mingguan</span>',
+      laporan: '<i class="ph-fill ph-file-pdf text-accent"></i> <span>Laporan &amp; Jana PDF</span>',
+      'statistik-perjumpaan': '<i class="ph-fill ph-chart-bar text-accent"></i> <span>Perjumpaan &rsaquo; Statistik</span>',
+      pencapaian: '<i class="ph-fill ph-trophy text-accent"></i> <span>Pelibatan &amp; Pencapaian</span>',
+      'rekod-pajsk': '<i class="ph-fill ph-ranking text-accent"></i> <span>Rekod PAJSK (Ranking Murid)</span>',
+      'statistik-pajsk': '<i class="ph-fill ph-chart-bar text-accent"></i> <span>Pelibatan &amp; Pencapaian &rsaquo; Statistik</span>',
+      'carta-organisasi': '<i class="ph-fill ph-tree-structure text-accent"></i> <span>Fail Unit &rsaquo; Carta Organisasi</span>',
+      'pelaporan-unit': '<i class="ph-fill ph-user-list text-accent"></i> <span>Fail Unit &rsaquo; Pelaporan (Profil Murid)</span>',
+      unit: '<i class="ph-fill ph-folders text-accent"></i> <span>Admin &rsaquo; Pengurusan Unit</span>',
+      murid: '<i class="ph-fill ph-student text-accent"></i> <span>Admin &rsaquo; Data Murid</span>',
+      guru: '<i class="ph-fill ph-chalkboard-teacher text-accent"></i> <span>Admin &rsaquo; Data Guru</span>',
+      statistik: '<i class="ph-fill ph-chart-bar text-accent"></i> <span>Admin &rsaquo; Statistik</span>',
+      tetapan: '<i class="ph-fill ph-gear text-accent"></i> <span>Admin &rsaquo; Tetapan</span>'
     };
     const topTitle = document.getElementById('topNavTitle');
     if (topTitle) topTitle.innerHTML = titleMap[viewName] || 'Portal Kokurikulum';
@@ -500,12 +500,17 @@
       closeAdminLoginModal();
       document.getElementById('login_admin_id').value = '';
       document.getElementById('login_admin_pass').value = '';
-      const lockIcon = document.getElementById('adminLockIcon');
       const logoutBtn = document.getElementById('btnAdminLogout');
-      if (lockIcon) lockIcon.className = 'ph-fill ph-lock-open ml-auto text-sm text-emerald-300';
+      const topLoginBtn = document.getElementById('btnTopAdminLogin');
+      const topLogoutBtn = document.getElementById('btnTopAdminLogout');
       if (logoutBtn) {
         logoutBtn.classList.remove('hidden');
         logoutBtn.classList.add('flex');
+      }
+      if (topLoginBtn) topLoginBtn.classList.add('hidden');
+      if (topLogoutBtn) {
+        topLogoutBtn.classList.remove('hidden');
+        topLogoutBtn.classList.add('inline-flex');
       }
       showToast('Berjaya log masuk sebagai Pentadbir.');
       switchMainGroup('admin');
@@ -517,12 +522,17 @@
 
   function logoutAdmin() {
     isAdminLoggedIn = false;
-    const lockIcon = document.getElementById('adminLockIcon');
     const logoutBtn = document.getElementById('btnAdminLogout');
-    if (lockIcon) lockIcon.className = 'ph ph-lock-simple ml-auto text-sm text-blue-300';
+    const topLoginBtn = document.getElementById('btnTopAdminLogin');
+    const topLogoutBtn = document.getElementById('btnTopAdminLogout');
     if (logoutBtn) {
       logoutBtn.classList.add('hidden');
       logoutBtn.classList.remove('flex');
+    }
+    if (topLoginBtn) topLoginBtn.classList.remove('hidden');
+    if (topLogoutBtn) {
+      topLogoutBtn.classList.add('hidden');
+      topLogoutBtn.classList.remove('inline-flex');
     }
     showToast('Anda telah log keluar daripada mod Admin.');
     switchMainGroup('utama');
