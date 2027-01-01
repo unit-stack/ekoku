@@ -27,142 +27,29 @@ function rtdbObjToArray(obj) {
   }));
 }
 
-// ==================== PENGURUS CACHE TEMPATAN (MEMORI + LOCALSTORAGE) ====================
-const CACHE_PREFIX = 'koku_rtdb_cache_';
-const CacheManager = {
-  memory: {},
-  get(key) {
-    if (this.memory[key] !== undefined) return this.memory[key];
-    try {
-      const raw = localStorage.getItem(CACHE_PREFIX + key);
-      if (raw !== null) {
-        const parsed = JSON.parse(raw);
-        this.memory[key] = parsed;
-        return parsed;
-      }
-    } catch (e) {
-      console.warn('Cache read error:', e);
-    }
-    return null;
-  },
-  set(key, data) {
-    this.memory[key] = data;
-    try {
-      localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(data));
-    } catch (e) {
-      console.warn('Cache write error:', e);
-    }
-  },
-  upsert(key, item, sortFn) {
-    const list = this.get(key);
-    if (!Array.isArray(list)) return; // Jika cache belum wujud, biar get*List() muat turun penuh nanti
-    const idx = list.findIndex(x => x.firebase_id === item.firebase_id);
-    if (idx >= 0) {
-      list[idx] = { ...list[idx], ...item };
-    } else {
-      list.push(item);
-    }
-    if (typeof sortFn === 'function') list.sort(sortFn);
-    this.set(key, list);
-  },
-  upsertBulk(key, items, sortFn) {
-    if (!Array.isArray(items) || items.length === 0) return;
-    const list = this.get(key);
-    if (!Array.isArray(list)) return;
-    const map = new Map(list.map(x => [x.firebase_id, x]));
-    items.forEach(item => {
-      if (item && item.firebase_id) {
-        const existing = map.get(item.firebase_id) || {};
-        map.set(item.firebase_id, { ...existing, ...item });
-      }
-    });
-    const updated = Array.from(map.values());
-    if (typeof sortFn === 'function') updated.sort(sortFn);
-    this.set(key, updated);
-  },
-  remove(key, docId) {
-    const list = this.get(key);
-    if (!Array.isArray(list)) return;
-    const filtered = list.filter(x => x.firebase_id !== docId);
-    this.set(key, filtered);
-  },
-  invalidate(key) {
-    delete this.memory[key];
-    try {
-      localStorage.removeItem(CACHE_PREFIX + key);
-    } catch (e) {}
-  },
-  clearAll() {
-    this.memory = {};
-    try {
-      Object.keys(localStorage)
-        .filter(k => k.startsWith(CACHE_PREFIX))
-        .forEach(k => localStorage.removeItem(k));
-    } catch (e) {}
-  }
-};
-
-// Fungsi susunan konsisten untuk cache
+// Fungsi susunan konsisten
 const SORT_MURID = (a, b) => (a.nama || '').localeCompare(b.nama || '');
 const SORT_GURU = (a, b) => (a.nama || '').localeCompare(b.nama || '');
 const SORT_BY_TARIKH_DESC = (a, b) => (b.tarikh || b.timestamp || '').localeCompare(a.tarikh || a.timestamp || '');
 const SORT_CARTA = (a, b) => (a.unit || '').localeCompare(b.unit || '');
 
-// ==================== API FIREBASE REALTIME DATABASE (DENGAN CACHE TEMPATAN) ====================
+// ==================== API FIREBASE REALTIME DATABASE ====================
 const FirestoreAPI = {
-  clearCache() {
-    CacheManager.clearAll();
-    return { status: 'success', message: 'Cache tempatan berjaya dikosongkan.' };
-  },
-
   /**
-   * Ambil satu dokumen sahaja dari cache tempatan terlebih dahulu.
-   * Jika tiada dalam cache, baru muat turun dokumen tersebut sahaja dari server.
+   * Ambil satu dokumen terus daripada server.
    */
-  async getDoc(collectionName, docId, forceServer = false) {
+  async getDoc(collectionName, docId) {
     if (!docId) return null;
-    if (!forceServer) {
-      const list = CacheManager.get(collectionName);
-      if (Array.isArray(list)) {
-        const found = list.find(item => item.firebase_id === docId);
-        if (found) return found;
-      }
-    }
     const res = await fetch(`${RTDB_CONFIG.baseUrl}${collectionName}/${encodeURIComponent(docId)}.json`);
     if (!res.ok) return null;
     const data = await res.json();
-    if (!data) {
-      CacheManager.remove(collectionName, docId);
-      return null;
-    }
-    const item = { ...data, firebase_id: docId };
-    CacheManager.upsert(collectionName, item);
-    return item;
-  },
-
-  /**
-   * Segerakkan (muat turun) SATU dokumen sahaja yang berubah (add/update/delete)
-   * ke dalam cache tempatan tanpa memuat turun semula seluruh koleksi.
-   */
-  async syncDoc(collectionName, docId, sortFn) {
-    if (!docId) return { status: 'error', message: 'ID dokumen tidak sah.' };
-    const res = await fetch(`${RTDB_CONFIG.baseUrl}${collectionName}/${encodeURIComponent(docId)}.json`);
-    if (!res.ok) return { status: 'error', message: 'Gagal menyegerakkan dokumen.' };
-    const data = await res.json();
-    if (!data) {
-      // Dokumen telah dipadam di server -> buang dari cache sahaja
-      CacheManager.remove(collectionName, docId);
-      return { status: 'success', action: 'deleted', id: docId };
-    }
-    const item = { ...data, firebase_id: docId };
-    CacheManager.upsert(collectionName, item, sortFn);
-    return { status: 'success', action: 'upserted', data: item };
+    if (!data) return null;
+    return { ...data, firebase_id: docId };
   },
 
   async deleteAllInCollection(collectionName) {
     const res = await fetch(`${RTDB_CONFIG.baseUrl}${collectionName}.json`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Gagal memadam dokumen pukal.');
-    CacheManager.invalidate(collectionName);
     return 'Semua';
   },
 
@@ -172,7 +59,6 @@ const FirestoreAPI = {
       method: 'DELETE'
     });
     if (res.ok) {
-      CacheManager.remove(collectionName, docId);
       return { status: 'success', message: 'Rekod berjaya dipadam!' };
     }
     return { status: 'error', message: 'Gagal memadam rekod.' };
@@ -188,21 +74,16 @@ const FirestoreAPI = {
     });
     const json = await res.json();
     if (res.ok && json.name) {
-      CacheManager.upsert('unit_koku', { ...data, firebase_id: json.name });
       return { status: 'success', message: 'Unit Kokurikulum berjaya didaftarkan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan unit.' };
   },
 
   async getUnitKokuList() {
-    const cached = CacheManager.get('unit_koku');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}unit_koku.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data unit.' };
     const json = await res.json();
     const list = rtdbObjToArray(json);
-    CacheManager.set('unit_koku', list);
     return { status: 'success', data: list };
   },
 
@@ -222,7 +103,6 @@ const FirestoreAPI = {
     });
     const json = await res.json();
     if (res.ok && json.name) {
-      CacheManager.upsert('murid', { ...data, firebase_id: json.name }, SORT_MURID);
       return { status: 'success', message: 'Rekod murid berjaya didaftarkan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan murid.' };
@@ -236,9 +116,6 @@ const FirestoreAPI = {
       body: JSON.stringify(data)
     });
     if (res.ok) {
-      const cached = CacheManager.get('murid') || [];
-      const existing = cached.find(m => m.firebase_id === docId) || {};
-      CacheManager.upsert('murid', { ...existing, ...data, firebase_id: docId }, SORT_MURID);
       return { status: 'success', message: 'Rekod murid berjaya dikemaskini!' };
     }
     return { status: 'error', message: 'Ralat kemaskini murid.' };
@@ -260,19 +137,14 @@ const FirestoreAPI = {
       body: JSON.stringify(patchObj)
     });
     if (!res.ok) return { status: 'error', message: 'Ralat muat naik pukal murid.' };
-    CacheManager.upsertBulk('murid', items, SORT_MURID);
     return { status: 'success', message: `${items.length} rekod berjaya dimuat naik!` };
   },
 
   async getMuridList() {
-    const cached = CacheManager.get('murid');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}murid.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data murid.' };
     const json = await res.json();
     const list = rtdbObjToArray(json).sort(SORT_MURID);
-    CacheManager.set('murid', list);
     return { status: 'success', data: list };
   },
 
@@ -292,7 +164,6 @@ const FirestoreAPI = {
     });
     const json = await res.json();
     if (res.ok && json.name) {
-      CacheManager.upsert('guru', { ...data, firebase_id: json.name }, SORT_GURU);
       return { status: 'success', message: 'Rekod guru berjaya didaftarkan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan guru.' };
@@ -313,21 +184,16 @@ const FirestoreAPI = {
       body: JSON.stringify(patchObj)
     });
     if (res.ok) {
-      CacheManager.upsertBulk('guru', items, SORT_GURU);
       return { status: 'success', message: `${items.length} rekod guru dimuat naik!` };
     }
     return { status: 'error', message: 'Ralat muat naik pukal guru.' };
   },
 
   async getGuruList() {
-    const cached = CacheManager.get('guru');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}guru.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun data guru.' };
     const json = await res.json();
     const list = rtdbObjToArray(json).sort(SORT_GURU);
-    CacheManager.set('guru', list);
     return { status: 'success', data: list };
   },
 
@@ -373,21 +239,16 @@ const FirestoreAPI = {
       body: JSON.stringify(payloadObj)
     });
     if (patchRes.ok) {
-      CacheManager.upsert('kehadiran', { ...payloadObj, firebase_id: docId }, SORT_BY_TARIKH_DESC);
       return { status: 'success', message: 'Rekod kehadiran berjaya disimpan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan kehadiran.' };
   },
 
   async getKehadiranList() {
-    const cached = CacheManager.get('kehadiran');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}kehadiran.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai kehadiran.' };
     const json = await res.json();
     const list = rtdbObjToArray(json).sort(SORT_BY_TARIKH_DESC);
-    CacheManager.set('kehadiran', list);
     return { status: 'success', data: list };
   },
 
@@ -398,7 +259,6 @@ const FirestoreAPI = {
   },
 
   async findKehadiranForUnitPerjumpaan(unit, perjumpaan, tarikh) {
-    // Guna cache getKehadiranList() supaya tidak perlu read server berulang kali
     const listRes = await this.getKehadiranList();
     if (listRes.status !== 'success') throw new Error('Gagal menyemak rekod kehadiran.');
     const items = listRes.data || [];
@@ -430,7 +290,6 @@ const FirestoreAPI = {
   },
 
   async hasExistingLaporan(unit, perjumpaan) {
-    // Guna cache getLaporanList() supaya tidak perlu read server berulang kali
     const listRes = await this.getLaporanList();
     if (listRes.status !== 'success') throw new Error('Gagal menyemak rekod laporan.');
     const items = listRes.data || [];
@@ -470,21 +329,16 @@ const FirestoreAPI = {
     });
     const json = await res.json();
     if (res.ok && json.name) {
-      CacheManager.upsert('laporan', { ...data, firebase_id: json.name }, SORT_BY_TARIKH_DESC);
       return { status: 'success', message: 'Laporan perjumpaan berjaya disimpan!' };
     }
     return { status: 'error', message: 'Ralat menyimpan laporan.' };
   },
 
   async getLaporanList() {
-    const cached = CacheManager.get('laporan');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}laporan.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai laporan.' };
     const json = await res.json();
     const list = rtdbObjToArray(json).sort(SORT_BY_TARIKH_DESC);
-    CacheManager.set('laporan', list);
     return { status: 'success', data: list };
   },
 
@@ -496,9 +350,6 @@ const FirestoreAPI = {
       body: JSON.stringify(data)
     });
     if (res.ok) {
-      const cached = CacheManager.get('laporan') || [];
-      const existing = cached.find(l => l.firebase_id === docId) || {};
-      CacheManager.upsert('laporan', { ...existing, ...data, firebase_id: docId }, SORT_BY_TARIKH_DESC);
       return { status: 'success', message: 'Laporan perjumpaan berjaya dikemaskini!' };
     }
     return { status: 'error', message: 'Ralat kemaskini laporan.' };
@@ -529,21 +380,16 @@ const FirestoreAPI = {
       body: JSON.stringify(patchObj)
     });
     if (res.ok) {
-      CacheManager.upsertBulk('penglibatan_pencapaian', items, SORT_BY_TARIKH_DESC);
       return { status: 'success', message: `${items.length} rekod pelibatan & pencapaian berjaya disimpan!` };
     }
     return { status: 'error', message: 'Ralat Pukal Realtime Database.' };
   },
 
   async getPenglibatanPencapaianList() {
-    const cached = CacheManager.get('penglibatan_pencapaian');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}penglibatan_pencapaian.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun rekod pelibatan & pencapaian.' };
     const json = await res.json();
     const list = rtdbObjToArray(json).sort(SORT_BY_TARIKH_DESC);
-    CacheManager.set('penglibatan_pencapaian', list);
     return { status: 'success', data: list };
   },
 
@@ -561,9 +407,6 @@ const FirestoreAPI = {
 
   // --- TETAPAN ---
   async getAppSettings() {
-    const cached = CacheManager.get('tetapan');
-    if (cached) return { status: 'success', data: cached };
-
     const defaultSettings = {
       nama_sekolah: 'Sistem Kokurikulum Sekolah',
       masa_perjumpaan: '2:00 - 4:00 Petang',
@@ -576,7 +419,6 @@ const FirestoreAPI = {
     if (res.ok) {
       const json = await res.json();
       const merged = { ...defaultSettings, ...(json || {}) };
-      CacheManager.set('tetapan', merged);
       return { status: 'success', data: merged };
     }
     return { status: 'success', data: defaultSettings };
@@ -590,8 +432,6 @@ const FirestoreAPI = {
       body: JSON.stringify(payloadObj)
     });
     if (res.ok) {
-      const current = CacheManager.get('tetapan') || {};
-      CacheManager.set('tetapan', { ...current, ...payloadObj });
       return { status: 'success', message: 'Tetapan aplikasi berjaya disimpan!' };
     }
     return { status: 'error', message: 'Ralat Realtime Database.' };
@@ -610,21 +450,16 @@ const FirestoreAPI = {
       body: JSON.stringify(data)
     });
     if (res.ok) {
-      CacheManager.upsert('carta_organisasi', { ...data, firebase_id: docId }, SORT_CARTA);
       return { status: 'success', message: `Carta Organisasi bagi ${data.unit} berjaya disimpan!` };
     }
     return { status: 'error', message: 'Ralat Realtime Database.' };
   },
 
   async getCartaOrganisasiList() {
-    const cached = CacheManager.get('carta_organisasi');
-    if (cached) return { status: 'success', data: cached };
-
     const res = await fetch(`${RTDB_CONFIG.baseUrl}carta_organisasi.json`);
     if (!res.ok) return { status: 'error', message: 'Gagal memuat turun senarai carta organisasi.' };
     const json = await res.json();
     const list = rtdbObjToArray(json).sort(SORT_CARTA);
-    CacheManager.set('carta_organisasi', list);
     return { status: 'success', data: list };
   },
 
