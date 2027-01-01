@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koku-pro-pwa-v28';
+const CACHE_NAME = 'koku-pro-pwa-v29';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
