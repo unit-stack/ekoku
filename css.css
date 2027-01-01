@@ -334,4 +334,24 @@
   a.bg-accent {
     border: 2px solid #0b2545 !important;
   }
+
+  /* Pastikan semua medan tarikh ada ruang/gap kemas dengan kotak luar */
+  input[type="date"] {
+    box-sizing: border-box !important;
+    width: calc(100% - 8px) !important;
+    max-width: 100% !important;
+    margin-left: 4px;
+    margin-right: 4px;
+    display: block;
+  }
+
+  /* Border emas pada kotak Selamat Datang di Halaman Utama */
+  #view-utama > div:first-child {
+    border: 2px solid #c59b27 !important;
+  }
+
+  /* Border emas di bahagian bawah banner header utama untuk semua paparan */
+  header > div:nth-child(2) {
+    border-bottom: 2px solid #c59b27 !important;
+  }
 </style>
