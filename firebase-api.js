@@ -6,9 +6,9 @@
  */
 
 // TUKAR URL INI kepada URL Cloudflare Worker anda!
-// Pastikan berakhir dengan '/' (contoh: https://koku-api.nama-anda.workers.dev/)
+// Pastikan bermula dengan 'https://' dan berakhir dengan '/' (tanpa tanda '?')
 const CF_API_CONFIG = {
-  baseUrl: 'http://skbukoku-api.wanfaizsp16.workers.dev/'
+  baseUrl: 'https://skbukoku-api.wanfaizsp16.workers.dev/'
 };
 
 function generateUuid() {
@@ -26,9 +26,8 @@ const SORT_CARTA = (a, b) => (a.unit || '').localeCompare(b.unit || '');
 
 // Helper: Bina URL API Cloudflare
 function cfUrl(collectionName, docId) {
-  const base = CF_API_CONFIG.baseUrl.endsWith('/')
-    ? CF_API_CONFIG.baseUrl
-    : CF_API_CONFIG.baseUrl + '/';
+  const cleanBase = CF_API_CONFIG.baseUrl.trim().replace(/\?+$/, '');
+  const base = cleanBase.endsWith('/') ? cleanBase : cleanBase + '/';
   if (docId) {
     return `${base}api/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
   }
