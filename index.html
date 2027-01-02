@@ -28,7 +28,8 @@
       theme: {
         extend: {
           colors: {
-            primary: '#0b2545',       /* Biru Korporat Rasmi KPM */
+            primary: '#0b2545',       /* Warna Font / Teks Utama */
+            primaryBg: '#0b2545',     /* Warna Header & Butang */
             primaryLight: '#13315c',  /* Biru Sekunder KPM */
             accent: '#c59b27',        /* Emas Diraja Rasmi */
             accentDark: '#9e7a16',
@@ -38,6 +39,21 @@
       }
     }
   </script>
+
+  <style>
+    /* Override latar header, sidebar, mobile nav & butang kepada #0b2545 */
+    header > div:nth-child(2),
+    #sidebar,
+    #mobileBottomNav,
+    .card-header-corporate,
+    button.bg-primary {
+      background-color: #0b2545 !important;
+    }
+    /* Kekalkan warna font #0b2545 untuk teks */
+    .text-primary {
+      color: #0b2545 !important;
+    }
+  </style>
 
   <link rel="stylesheet" href="css.css">
 </head>
